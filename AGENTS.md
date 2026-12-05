@@ -15,6 +15,9 @@ release the tooling. So core is just the language tooling").
   - `task binaries`: `entaxis-systems` and `entaxis-realize` of the core commit, the commit
     stamped (`ENTAXIS_BUILD_COMMIT`). A release build (`ENTAXIS_RELEASE_BUILD=1`, core 4d03596b)
     with `--remap-path-prefix=$HOME=/build`: it fails when a binary names a path under `$HOME`.
+    RUSTFLAGS also holds `-Cllvm-args=-use-source-filename-for-promoted-locals`, the flag of
+    core's `.cargo/config.toml` (which a build with RUSTFLAGS set does not read): core's
+    `verification/perf/symbol-order.txt` names functions as that flag names them.
     Through slot the build runs on a node; bring the binaries back with
     `slot --fetch target/release/entaxis-systems --fetch target/release/entaxis-realize`.
   - `task check`: the gate; the binary is of the core commit as committed, and the catalog

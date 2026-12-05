@@ -30,7 +30,7 @@ tasks:
     desc: "entaxis-systems and entaxis-realize of the core commit, built in its target/release/ as a release build: the commit stamped, no path of the build machine in them"
     deps: [committed]
     cmds:
-      - ENTAXIS_RELEASE_BUILD=1 RUSTFLAGS="--remap-path-prefix=$HOME=/build" ENTAXIS_BUILD_COMMIT={{.CORE_SHA}} cargo build --release --locked --manifest-path {{.CORE}}/Cargo.toml -p entaxis-systems -p entaxis-realize
+      - ENTAXIS_RELEASE_BUILD=1 RUSTFLAGS="--remap-path-prefix=$HOME=/build -Cllvm-args=-use-source-filename-for-promoted-locals" ENTAXIS_BUILD_COMMIT={{.CORE_SHA}} cargo build --release --locked --manifest-path {{.CORE}}/Cargo.toml -p entaxis-systems -p entaxis-realize
       - '! grep -q "$HOME" {{.CORE}}/target/release/entaxis-systems {{.CORE}}/target/release/entaxis-realize || { echo "a binary names a path under $HOME"; exit 1; }'
 
   check:
