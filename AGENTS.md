@@ -13,7 +13,10 @@ release the tooling. So core is just the language tooling").
 - `Taskfile.yml`: the release, from the checkouts beside this one (`../core`, `../systems`,
   `../ui`; `ENTAXIS_CORE`, `ENTAXIS_SYSTEMS`, `ENTAXIS_UI` name others), each at a commit:
   - `task binaries`: `entaxis-systems` and `entaxis-realize` of the core commit, the commit
-    stamped (`ENTAXIS_BUILD_COMMIT`).
+    stamped (`ENTAXIS_BUILD_COMMIT`). A release build (`ENTAXIS_RELEASE_BUILD=1`, core 4d03596b)
+    with `--remap-path-prefix=$HOME=/build`: it fails when a binary names a path under `$HOME`.
+    Through slot the build runs on a node; bring the binaries back with
+    `slot --fetch target/release/entaxis-systems --fetch target/release/entaxis-realize`.
   - `task check`: the gate; the binary is of the core commit as committed, and the catalog
     checks clean with it.
   - `task build`: `dist/entaxis-<version>-<target>/` and its `.tar.gz` with a `.sha256`.
