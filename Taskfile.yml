@@ -45,7 +45,7 @@ tasks:
     cmds:
       - rm -rf {{.ROOT}} {{.ROOT}}.tar.gz && mkdir -p {{.ROOT}}/bin {{.ROOT}}/systems {{.ROOT}}/ui {{.ROOT}}/entaxis
       - cp {{.CORE}}/target/release/entaxis-systems {{.CORE}}/target/release/entaxis-realize {{.ROOT}}/bin/
-      - git -C {{.SYSTEMS}} archive HEAD pillars std domains vendors brands examples | tar -x -C {{.ROOT}}/systems
+      - git -C {{.SYSTEMS}} archive HEAD pillars std domains vendors brands examples docs | tar -x -C {{.ROOT}}/systems
       - git -C {{.UI}} archive HEAD page ui-kit | tar -x -C {{.ROOT}}/ui
       - git -C {{.TASKFILE_DIR}} archive HEAD embedded | tar -x -C {{.ROOT}}/entaxis
       - cp {{.TASKFILE_DIR}}/README.md {{.ROOT}}/README.md
