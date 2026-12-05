@@ -36,7 +36,7 @@ tasks:
     desc: "The gate of a release: the catalog checks clean with the binary of the core commit (built by binaries)"
     deps: [committed]
     cmds:
-      - '{{.CORE}}/target/release/entaxis-systems --version | grep -q "commit {{.CORE_SHA}}," || { echo "the binary is not of core {{.CORE_SHA}} as committed: task binaries"; exit 1; }'
+      - '{{.CORE}}/target/release/entaxis-systems --version | grep -q "commit {{.CORE_SHA}} clean" || { echo "the binary is not of core {{.CORE_SHA}} as committed: task binaries"; exit 1; }'
       - cd {{.SYSTEMS}} && ENTAXIS_STDLIB={{.SYSTEMS}} {{.CORE}}/target/release/entaxis-systems -w pillars -w std -w domains -w examples -w vendors -w brands check
 
   build:
