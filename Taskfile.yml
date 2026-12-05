@@ -65,9 +65,11 @@ tasks:
       - |
         mkdir -p {{.T}}/w
         printf 'format: entaxis:systems/1\npackage: smoke\nsummary: s\nlayer: domain\nuses: [computer-science]\n' > {{.T}}/w/smoke.yaml
-        cd {{.T}}/w && env -u ENTAXIS_STDLIB {{.T}}/{{.NAME}}/bin/entaxis-systems check | tail -1
+        cd {{.T}}/w && env -u ENTAXIS_STDLIB {{.T}}/{{.NAME}}/bin/entaxis-systems check > {{.T}}/c1.out 2>&1 || true
+        grep "problem(s)" {{.T}}/c1.out && grep -q ", 0 problem(s)" {{.T}}/c1.out
       - |
-        cd {{.T}}/{{.NAME}}/systems && env -u ENTAXIS_STDLIB ../bin/entaxis-systems -w pillars -w std -w domains -w examples -w vendors -w brands check | tail -1
+        cd {{.T}}/{{.NAME}}/systems && env -u ENTAXIS_STDLIB ../bin/entaxis-systems -w pillars -w std -w domains -w examples -w vendors -w brands check > {{.T}}/c2.out 2>&1 || true
+        grep "problem(s)" {{.T}}/c2.out && grep -q ", 0 problem(s)" {{.T}}/c2.out
       - |
         printf '{"type": "object", "properties": {"a": {"type": "string"}}}\n' > {{.T}}/s.json
         env -u ENTAXIS_RELEASE_DIR {{.T}}/{{.NAME}}/bin/entaxis-realize validate json-schema 2020-12 {{.T}}/s.json && echo "schema: valid"
