@@ -59,7 +59,7 @@ tasks:
     deps: [build]
     vars:
       T:
-        sh: mktemp -d
+        sh: mkdir -p {{.DIST}} && mktemp -d -p {{.DIST}} smoke.XXXXXX
     cmds:
       - tar -C {{.T}} -xzf {{.ROOT}}.tar.gz
       - '{{.T}}/{{.NAME}}/bin/entaxis-systems --version'

@@ -21,7 +21,8 @@ release the tooling. So core is just the language tooling").
     checks clean with it.
   - `task build`: `dist/entaxis-<version>-<target>/` and its `.tar.gz` with a `.sha256`.
   - `task smoke`: the archive unpacked where no checkout is beside it answers its version, a
-    package that uses the standard library, the catalog, and a schema.
+    package that uses the standard library, the catalog, and a schema. It unpacks into
+    `dist/smoke.*`, never `/tmp`, and removes it.
   - `task publish`: tags this repository's commit `v<version>+core.<sha>.systems.<sha>`, pushes
     the tag and publishes the archive as the GitHub release of that tag.
 
