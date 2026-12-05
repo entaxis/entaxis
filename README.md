@@ -7,3 +7,7 @@ The source is not published. Each release is built from one commit of the langua
 commit of the catalog that passed their checks together; `entaxis-systems --version` names both.
 
 There is no release yet.
+
+`embedded/` holds the published schemas a release builds in: the JSON Schema, OpenAPI and
+AsyncAPI metaschemas and a Kubernetes 1.31 subset, which `entaxis-realize validate` checks
+written artifacts against.
