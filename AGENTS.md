@@ -1,8 +1,8 @@
 # entaxis
 
-The release repository: binary releases of `entaxis-systems` and what the release build embeds
-(the owner, 2026-12-05: "the embedding ... should happen in the release repo where we release
-the tooling. So core is just the language tooling").
+The release repository: binary releases of `entaxis-systems` and what a release lays out beside
+them (the owner, 2026-12-05: "the embedding ... should happen in the release repo where we
+release the tooling. So core is just the language tooling").
 
 ## Layout
 
@@ -10,15 +10,34 @@ the tooling. So core is just the language tooling").
   `src/validators.rs`): the JSON Schema metaschemas (draft-07, 2019-09, 2020-12), the OpenAPI
   schemas (3.0, 3.1), the AsyncAPI schemas (2.6.0, 3.0.0) and the Kubernetes 1.31 subset, fetched
   2026-12-02 (sources and licences: the module doc of core `src/validators.rs`).
+- `Taskfile.yml`: the release, from the checkouts beside this one (`../core`, `../systems`,
+  `../ui`; `ENTAXIS_CORE`, `ENTAXIS_SYSTEMS`, `ENTAXIS_UI` name others), each at a commit:
+  - `task binaries`: `entaxis-systems` and `entaxis-realize` of the core commit, the commit
+    stamped (`ENTAXIS_BUILD_COMMIT`).
+  - `task check`: the gate; the binary is of the core commit as committed, and the catalog
+    checks clean with it.
+  - `task build`: `dist/entaxis-<version>-<target>/` and its `.tar.gz` with a `.sha256`.
+  - `task smoke`: the archive unpacked where no checkout is beside it answers its version, a
+    package that uses the standard library, the catalog, and a schema.
+  - `task publish`: tags this repository's commit `v<version>+core.<sha>.systems.<sha>`, pushes
+    the tag and publishes the archive as the GitHub release of that tag.
 
-## How core reads them
+## A release
 
-- Core embeds nothing. It reads each file at run time through `src/provided.rs`: from this
-  checkout (`ENTAXIS_RELEASE_DIR`, else `../entaxis` beside core), else from what the binary
-  handed over with `provided::embed`.
-- The release build embeds `embedded/` and `page/` of the ui checkout with `provided::embed`,
-  keyed `entaxis/embedded/<path>` and `ui/page/<name>`. That build is not written yet.
+```
+bin/        entaxis-systems, entaxis-realize
+systems/    pillars, std, domains, vendors, brands, examples of the systems commit
+ui/         page/ (the live page), ui-kit/ (the web assets of ui-kit) of the ui commit
+entaxis/    embedded/ of this repository's commit
+release.json  version, target, tag and the commits of core, systems, ui and this repository
+```
+
+Core embeds nothing and finds each beside `bin/`: the library in `systems/`
+(`loadsnap::stdlib_dir`), the page and the schemas in `ui/` and `entaxis/`
+(`provided::release_root`). The layout mirrors the checkouts, so a path a package names to
+another checkout (`../../ui/ui-kit/` from `systems/domains/`) holds in a release too.
 
 ## Rules
 
 - No credential, no personal name, no source of the language in this repository: it is public.
+- A release is built from commits only (`task committed`); `dist/` is not committed.

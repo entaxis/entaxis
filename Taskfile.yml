@@ -1,0 +1,85 @@
+version: '3'
+
+vars:
+  CORE: '{{.ENTAXIS_CORE | default (print .TASKFILE_DIR "/../core")}}'
+  SYSTEMS: '{{.ENTAXIS_SYSTEMS | default (print .TASKFILE_DIR "/../systems")}}'
+  UI: '{{.ENTAXIS_UI | default (print .TASKFILE_DIR "/../ui")}}'
+  VERSION:
+    sh: grep -m1 '^version' {{.CORE}}/Cargo.toml | cut -d'"' -f2
+  TARGET: x86_64-unknown-linux-gnu
+  CORE_SHA:
+    sh: git -C {{.CORE}} rev-parse HEAD
+  SYSTEMS_SHA:
+    sh: git -C {{.SYSTEMS}} rev-parse HEAD
+  UI_SHA:
+    sh: git -C {{.UI}} rev-parse HEAD
+  RELEASE_SHA:
+    sh: git -C {{.TASKFILE_DIR}} rev-parse HEAD
+  TAG: 'v{{.VERSION}}+core.{{trunc 8 .CORE_SHA}}.systems.{{trunc 8 .SYSTEMS_SHA}}'
+  NAME: 'entaxis-{{.VERSION}}-{{.TARGET}}'
+  DIST: '{{.TASKFILE_DIR}}/dist'
+  ROOT: '{{.DIST}}/{{.NAME}}'
+
+tasks:
+  committed:
+    desc: "Refuse a checkout with uncommitted changes: a release is built from commits only"
+    cmds:
+      - for d in {{.CORE}} {{.SYSTEMS}} {{.UI}} {{.TASKFILE_DIR}}; do test -z "$(git -C $d status --porcelain --untracked-files=no)" || { echo "$d has uncommitted changes"; exit 1; }; done
+
+  binaries:
+    desc: "entaxis-systems and entaxis-realize of the core commit, built in its target/release/ with the commit stamped"
+    deps: [committed]
+    cmds:
+      - ENTAXIS_BUILD_COMMIT={{.CORE_SHA}} cargo build --release --locked --manifest-path {{.CORE}}/Cargo.toml -p entaxis-systems -p entaxis-realize
+
+  check:
+    desc: "The gate of a release: the catalog checks clean with the binary of the core commit (built by binaries)"
+    deps: [committed]
+    cmds:
+      - '{{.CORE}}/target/release/entaxis-systems --version | grep -q "commit {{.CORE_SHA}}," || { echo "the binary is not of core {{.CORE_SHA}} as committed: task binaries"; exit 1; }'
+      - cd {{.SYSTEMS}} && ENTAXIS_STDLIB={{.SYSTEMS}} {{.CORE}}/target/release/entaxis-systems -w pillars -w std -w domains -w examples -w vendors -w brands check
+
+  build:
+    desc: "dist/<name>/ and dist/<name>.tar.gz: bin/ (entaxis-systems, entaxis-realize), systems/ (the packages), ui/ (page/, ui-kit/), entaxis/ (embedded/) and release.json, the commits it is built from"
+    deps: [check]
+    cmds:
+      - rm -rf {{.ROOT}} {{.ROOT}}.tar.gz && mkdir -p {{.ROOT}}/bin {{.ROOT}}/systems {{.ROOT}}/ui {{.ROOT}}/entaxis
+      - cp {{.CORE}}/target/release/entaxis-systems {{.CORE}}/target/release/entaxis-realize {{.ROOT}}/bin/
+      - git -C {{.SYSTEMS}} archive HEAD pillars std domains vendors brands examples | tar -x -C {{.ROOT}}/systems
+      - git -C {{.UI}} archive HEAD page ui-kit | tar -x -C {{.ROOT}}/ui
+      - git -C {{.TASKFILE_DIR}} archive HEAD embedded | tar -x -C {{.ROOT}}/entaxis
+      - cp {{.TASKFILE_DIR}}/README.md {{.ROOT}}/README.md
+      - printf '{"version":"%s","target":"%s","tag":"%s","core":"%s","systems":"%s","ui":"%s","release":"%s"}\n' '{{.VERSION}}' '{{.TARGET}}' '{{.TAG}}' '{{.CORE_SHA}}' '{{.SYSTEMS_SHA}}' '{{.UI_SHA}}' '{{.RELEASE_SHA}}' > {{.ROOT}}/release.json
+      - tar -C {{.DIST}} -czf {{.ROOT}}.tar.gz {{.NAME}}
+      - cd {{.DIST}} && sha256sum {{.NAME}}.tar.gz > {{.NAME}}.tar.gz.sha256
+
+  smoke:
+    desc: "The packed release, unpacked into a scratch directory with no checkout beside it, answers: its version, a package that uses the standard library, the catalog, and a schema"
+    deps: [build]
+    vars:
+      T:
+        sh: mktemp -d
+    cmds:
+      - tar -C {{.T}} -xzf {{.ROOT}}.tar.gz
+      - '{{.T}}/{{.NAME}}/bin/entaxis-systems --version'
+      - |
+        mkdir -p {{.T}}/w
+        printf 'format: entaxis:systems/1\npackage: smoke\nsummary: s\nlayer: domain\nuses: [computer-science]\n' > {{.T}}/w/smoke.yaml
+        cd {{.T}}/w && env -u ENTAXIS_STDLIB {{.T}}/{{.NAME}}/bin/entaxis-systems check | tail -1
+      - |
+        cd {{.T}}/{{.NAME}}/systems && env -u ENTAXIS_STDLIB ../bin/entaxis-systems -w pillars -w std -w domains -w examples -w vendors -w brands check | tail -1
+      - |
+        printf '{"type": "object", "properties": {"a": {"type": "string"}}}\n' > {{.T}}/s.json
+        env -u ENTAXIS_RELEASE_DIR {{.T}}/{{.NAME}}/bin/entaxis-realize validate json-schema 2020-12 {{.T}}/s.json && echo "schema: valid"
+      - rm -rf {{.T}}
+
+  publish:
+    desc: "Tag the release commit and publish dist/<name>.tar.gz with its sha256 as the GitHub release TAG of entaxis/entaxis"
+    deps: [smoke]
+    cmds:
+      - |
+        git -C {{.TASKFILE_DIR}} tag -a '{{.TAG}}' -m 'entaxis {{.VERSION}}: core {{.CORE_SHA}}, systems {{.SYSTEMS_SHA}}, ui {{.UI_SHA}}'
+      - |
+        git -C {{.TASKFILE_DIR}} push origin main '{{.TAG}}'
+      - |
+        gh release create '{{.TAG}}' {{.ROOT}}.tar.gz {{.ROOT}}.tar.gz.sha256 -R entaxis/entaxis --title 'entaxis {{.VERSION}}' --notes 'entaxis-systems and entaxis-realize for {{.TARGET}}, built from core {{.CORE_SHA}} and systems {{.SYSTEMS_SHA}} (ui {{.UI_SHA}}). Unpack and run bin/entaxis-systems: the standard library, the catalog, the live page and the published schemas come with it; release.json names the commits.'
