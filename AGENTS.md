@@ -30,7 +30,7 @@ release the tooling. So core is just the language tooling").
 
 ```
 bin/        entaxis-systems, entaxis-realize
-systems/    pillars, std, domains, vendors, brands, examples, docs (its gap log) of the systems commit
+systems/    pillars, std, domains, vendors, brands, examples, docs/gaps.yaml (its gap log, nothing else of docs/) of the systems commit
 ui/         page/ (the live page), ui-kit/ (the web assets of ui-kit) of the ui commit
 entaxis/    embedded/ of this repository's commit
 release.json  version, target, tag and the commits of core, systems, ui and this repository
