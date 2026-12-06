@@ -33,7 +33,7 @@ release the tooling. So core is just the language tooling").
 
 ```
 bin/        entaxis-systems, entaxis-realize
-systems/    pillars, std, domains, vendors, brands, examples, docs/gaps.yaml (its gap log, nothing else of docs/) of the systems commit
+systems/    specs/ (the zones pillars, std, domains, vendors, brands, examples), docs/gaps.yaml (its gap log, nothing else of docs/) of the systems commit
 ui/         page/ (the live page), ui-kit/ (the web assets of ui-kit) of the ui commit
 entaxis/    embedded/ of this repository's commit
 release.json  version, target, tag and the commits of core, systems, ui and this repository
@@ -42,7 +42,7 @@ release.json  version, target, tag and the commits of core, systems, ui and this
 Core embeds nothing and finds each beside `bin/`: the library in `systems/`
 (`loadsnap::stdlib_dir`), the page and the schemas in `ui/` and `entaxis/`
 (`provided::release_root`). The layout mirrors the checkouts, so a path a package names to
-another checkout (`../../ui/ui-kit/` from `systems/domains/`) holds in a release too.
+another checkout (`../../../ui/ui-kit/` from `systems/specs/domains/`) holds in a release too.
 
 ## Rules
 
