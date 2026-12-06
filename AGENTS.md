@@ -23,11 +23,29 @@ release the tooling. So core is just the language tooling").
   - `task check`: the gate; the binary is of the core commit as committed, and the catalog
     checks clean with it.
   - `task build`: `dist/entaxis-<version>-<target>/` and its `.tar.gz` with a `.sha256`.
-  - `task smoke`: the archive unpacked where no checkout is beside it answers its version, a
-    package that uses the standard library, the catalog, and a schema. It unpacks into
-    `dist/smoke.*`, never `/tmp`, and removes it.
+  - `task smoke`: `tools/smoke` on the Linux archive: unpacked where no checkout is beside it,
+    it answers its version and help, a package that uses the standard library, the catalog,
+    and a schema. It unpacks into `dist/smoke.*`, never `/tmp`, and removes it.
+  - `task apple`: the `aarch64-apple-darwin` archive of the same commits (`task binaries
+    TARGET=aarch64-apple-darwin`, then `task build` for it). The binaries are cross-built on
+    Linux with zig (`ZIG_VERSION`; `tools/zig-cc`, `tools/zig-ar` as C compiler, archiver and
+    linker; zig carries the libSystem stubs, so no Apple SDK is used). Rust's std links
+    `-liconv`, which zig lacks; nothing in it is called, so an empty `libiconv.a` stands in.
+    `tools/check-binaries` then holds each binary to Mach-O arm64, a code signature (zig signs
+    ad hoc), libSystem as its only library, and no path under `$HOME`. The gate (`task check`)
+    stays the Linux binary's: both are of one core commit. zig is on this workstation, not on
+    every build node: run it with `slot --here` until the node has it.
+  - `task stage`: uploads TARGET's archive to the draft release `staging` (never public) and
+    dispatches the `macos` workflow on it.
   - `task publish`: tags this repository's commit `v<version>+core.<sha>.systems.<sha>`, pushes
-    the tag and publishes the archive as the GitHub release of that tag.
+    the tag and publishes the Linux and macOS archives, each with its `.sha256`, as the GitHub
+    release of that tag. It refuses a macOS archive of other commits.
+- `.github/workflows/macos.yml`: on a published release, on `workflow_dispatch` (a tag, or
+  `staging`) and on a pull request that changes it or `tools/`: fetches the
+  `aarch64-apple-darwin` archive of the release and, on a `macos-14` runner, checks its sha256,
+  runs `tools/check-binaries` (with `codesign --verify`), `bin/entaxis-systems --help` and
+  `tools/smoke`. It builds nothing and holds no secret: the sources stay private, the archive is
+  what the release publishes.
 
 ## A release
 

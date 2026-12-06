@@ -1,0 +1,30 @@
+#!/bin/sh
+# The smoke of a packed release: tools/smoke <dist>/entaxis-<version>-<target>.tar.gz
+# Unpacked into a scratch directory beside the archive, with no checkout beside it, it answers:
+# its version and help, a package that uses the standard library, the catalog, and a schema.
+# `task smoke` runs it on Linux, the macos workflow on a macOS runner; it uses only POSIX tools.
+set -eu
+archive=$1
+dir=$(cd "$(dirname "$archive")" && pwd)
+name=$(basename "$archive" .tar.gz)
+t=$(mktemp -d "$dir/smoke.XXXXXX")
+trap 'rm -rf "$t"' EXIT
+tar -C "$t" -xzf "$archive"
+bin=$t/$name/bin
+unset ENTAXIS_STDLIB ENTAXIS_RELEASE_DIR
+
+"$bin/entaxis-systems" --version
+"$bin/entaxis-systems" --help > "$t/help.out"
+head -n 3 "$t/help.out"
+
+mkdir -p "$t/w"
+printf 'format: entaxis:systems/1\npackage: smoke\nsummary: s\nlayer: domain\nuses: [computer-science]\n' > "$t/w/smoke.yaml"
+(cd "$t/w" && "$bin/entaxis-systems" check) > "$t/c1.out" 2>&1 || true
+grep "problem(s)" "$t/c1.out" && grep -q ", 0 problem(s)" "$t/c1.out" || { tail -n 20 "$t/c1.out"; exit 1; }
+
+(cd "$t/$name/systems" && ../bin/entaxis-systems -w specs/pillars -w specs/std -w specs/domains -w specs/examples -w specs/vendors -w specs/brands check) > "$t/c2.out" 2>&1 || true
+grep "problem(s)" "$t/c2.out" && grep -q ", 0 problem(s)" "$t/c2.out" || { tail -n 20 "$t/c2.out"; exit 1; }
+
+printf '{"type": "object", "properties": {"a": {"type": "string"}}}\n' > "$t/s.json"
+"$bin/entaxis-realize" validate json-schema 2020-12 "$t/s.json"
+echo "schema: valid"

@@ -1,0 +1,77 @@
+name: macos
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      release:
+        description: "The release tag, or staging (the draft task stage uploads to)"
+        default: staging
+  pull_request:
+    paths:
+      - .github/workflows/macos.yml
+      - tools/**
+
+permissions: {}
+
+env:
+  TARGET: aarch64-apple-darwin
+
+jobs:
+  fetch:
+    name: fetch the macOS archive
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: download the archive and its sha256 from the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE: ${{ github.event.release.tag_name || inputs.release || 'staging' }}
+        run: |
+          set -eu
+          mkdir dist
+          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq "[.[] | select(.tag_name == \"$RELEASE\")][0].assets[] | select(.name | endswith(\"-$TARGET.tar.gz\") or endswith(\"-$TARGET.tar.gz.sha256\")) | \"\(.id) \(.name)\"" > assets
+          test "$(wc -l < assets)" -eq 2 || { echo "release $RELEASE has no $TARGET archive with its sha256"; cat assets; exit 1; }
+          while read -r id name; do
+            gh api -H "Accept: application/octet-stream" "repos/$GITHUB_REPOSITORY/releases/assets/$id" > "dist/$name"
+          done < assets
+          cd dist && sha256sum -c ./*.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: archive
+          path: dist/
+          retention-days: 7
+
+  smoke:
+    name: static checks and smoke on macOS
+    needs: fetch
+    runs-on: macos-14
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools
+      - uses: actions/download-artifact@v4
+        with:
+          name: archive
+          path: dist
+      - name: sha256
+        run: cd dist && shasum -a 256 -c ./*.sha256
+      - name: static checks of the binaries
+        run: |
+          set -eu
+          a=$(ls dist/*-"$TARGET".tar.gz)
+          n=$(basename "$a" .tar.gz)
+          mkdir unpacked && tar -C unpacked -xzf "$a"
+          sw_vers
+          uname -m
+          tools/check-binaries "$TARGET" "unpacked/$n/bin/entaxis-systems" "unpacked/$n/bin/entaxis-realize"
+          cat "unpacked/$n/release.json"
+      - name: help
+        run: unpacked/*/bin/entaxis-systems --help
+      - name: smoke
+        run: tools/smoke dist/*-"$TARGET".tar.gz

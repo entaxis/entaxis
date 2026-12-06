@@ -1,0 +1,25 @@
+#!/bin/sh
+# zig cc as the C compiler and the linker of an Apple target (`task binaries TARGET=...`).
+# zig carries the macOS libc headers and the libSystem stubs, so no Apple SDK is needed.
+# It reads its target from ENTAXIS_ZIG_TARGET (aarch64-macos, x86_64-macos) and drops the
+# target flags rustc (`-arch arm64`) and cc-rs (`--target=arm64-apple-macosx`) pass, which
+# zig does not take.
+set -eu
+: "${ENTAXIS_ZIG_TARGET:?the zig target, such as aarch64-macos}"
+n=$#
+skip=0
+while [ "$n" -gt 0 ]; do
+  a=$1
+  shift
+  n=$((n - 1))
+  if [ "$skip" = 1 ]; then
+    skip=0
+    continue
+  fi
+  case $a in
+    -arch) skip=1 ;;
+    --target=*) ;;
+    *) set -- "$@" "$a" ;;
+  esac
+done
+exec zig cc -target "$ENTAXIS_ZIG_TARGET" "$@"

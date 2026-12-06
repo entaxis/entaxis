@@ -6,7 +6,11 @@ vars:
   UI: '{{.ENTAXIS_UI | default (print .TASKFILE_DIR "/../ui")}}'
   VERSION:
     sh: grep -m1 '^version' {{.CORE}}/Cargo.toml | cut -d'"' -f2
+  HOST_TARGET: x86_64-unknown-linux-gnu
   TARGET: x86_64-unknown-linux-gnu
+  APPLE_TARGET: aarch64-apple-darwin
+  ZIG_VERSION: 0.16.0
+  MACOS_MIN: '13.0'
   CORE_SHA:
     sh: git -C {{.CORE}} rev-parse HEAD
   SYSTEMS_SHA:
@@ -19,6 +23,9 @@ vars:
   NAME: 'entaxis-{{.VERSION}}-{{.TARGET}}'
   DIST: '{{.TASKFILE_DIR}}/dist'
   ROOT: '{{.DIST}}/{{.NAME}}'
+  BIN: '{{.CORE}}/target/{{if ne .TARGET .HOST_TARGET}}{{.TARGET}}/{{end}}release'
+  HOST_NAME: 'entaxis-{{.VERSION}}-{{.HOST_TARGET}}'
+  APPLE_NAME: 'entaxis-{{.VERSION}}-{{.APPLE_TARGET}}'
 
 tasks:
   committed:
@@ -27,25 +34,49 @@ tasks:
       - for d in {{.CORE}} {{.SYSTEMS}} {{.UI}} {{.TASKFILE_DIR}}; do test -z "$(git -C $d status --porcelain --untracked-files=no)" || { echo "$d has uncommitted changes"; exit 1; }; done
 
   binaries:
-    desc: "entaxis-systems and entaxis-realize of the core commit, built in its target/release/ as a release build: the commit stamped, no path of the build machine in them"
+    desc: "entaxis-systems and entaxis-realize of the core commit for TARGET (default the Linux host; TARGET=aarch64-apple-darwin cross-builds with zig), as a release build: the commit stamped, no path of the build machine in them, checked by tools/check-binaries"
     deps: [committed]
     cmds:
+      - task: '{{if eq .TARGET .HOST_TARGET}}binaries:host{{else}}binaries:apple{{end}}'
+      - '{{.TASKFILE_DIR}}/tools/check-binaries {{.TARGET}} {{.BIN}}/entaxis-systems {{.BIN}}/entaxis-realize'
+
+  binaries:host:
+    internal: true
+    cmds:
       - ENTAXIS_RELEASE_BUILD=1 RUSTFLAGS="--remap-path-prefix=$HOME=/build -Cllvm-args=-use-source-filename-for-promoted-locals" ENTAXIS_BUILD_COMMIT={{.CORE_SHA}} cargo build --release --locked --manifest-path {{.CORE}}/Cargo.toml -p entaxis-systems -p entaxis-realize
-      - '! grep -q "$HOME" {{.CORE}}/target/release/entaxis-systems {{.CORE}}/target/release/entaxis-realize || { echo "a binary names a path under $HOME"; exit 1; }'
+
+  binaries:apple:
+    internal: true
+    vars:
+      ENV: '{{.TARGET | replace "-" "_"}}'
+      STUBS: '{{.BIN}}/zig-stubs'
+    cmds:
+      - 'test "$(zig version)" = {{.ZIG_VERSION}} || { echo "zig {{.ZIG_VERSION}} builds the {{.TARGET}} binaries; found $(zig version)"; exit 1; }'
+      - mkdir -p {{.STUBS}} && rm -f {{.STUBS}}/libiconv.a && zig ar rc {{.STUBS}}/libiconv.a
+      - >-
+        ENTAXIS_ZIG_TARGET={{.TARGET | replace "-apple-darwin" "-macos"}}.{{.MACOS_MIN}}
+        CC_{{.ENV}}={{.TASKFILE_DIR}}/tools/zig-cc AR_{{.ENV}}={{.TASKFILE_DIR}}/tools/zig-ar
+        CARGO_TARGET_{{upper .ENV}}_LINKER={{.TASKFILE_DIR}}/tools/zig-cc
+        MACOSX_DEPLOYMENT_TARGET={{.MACOS_MIN}}
+        ENTAXIS_RELEASE_BUILD=1
+        RUSTFLAGS="--remap-path-prefix=$HOME=/build -Cllvm-args=-use-source-filename-for-promoted-locals -Lnative={{.STUBS}} -Clink-arg=-Wl,-S"
+        ENTAXIS_BUILD_COMMIT={{.CORE_SHA}}
+        cargo build --release --locked --manifest-path {{.CORE}}/Cargo.toml --target {{.TARGET}} -p entaxis-systems -p entaxis-realize
 
   check:
-    desc: "The gate of a release: the catalog checks clean with the binary of the core commit (built by binaries)"
+    desc: "The gate of a release: the catalog checks clean with the Linux binary of the core commit (built by binaries)"
     deps: [committed]
     cmds:
       - '{{.CORE}}/target/release/entaxis-systems --version | grep -q "commit {{.CORE_SHA}} clean" || { echo "the binary is not of core {{.CORE_SHA}} as committed: task binaries"; exit 1; }'
       - cd {{.SYSTEMS}} && ENTAXIS_STDLIB={{.SYSTEMS}} {{.CORE}}/target/release/entaxis-systems -w specs/pillars -w specs/std -w specs/domains -w specs/examples -w specs/vendors -w specs/brands check
 
   build:
-    desc: "dist/<name>/ and dist/<name>.tar.gz: bin/ (entaxis-systems, entaxis-realize), systems/ (the packages), ui/ (page/, ui-kit/), entaxis/ (embedded/) and release.json, the commits it is built from"
+    desc: "dist/<name>/ and dist/<name>.tar.gz for TARGET: bin/ (entaxis-systems, entaxis-realize), systems/ (the packages), ui/ (page/, ui-kit/), entaxis/ (embedded/) and release.json, the commits it is built from"
     deps: [check]
     cmds:
+      - grep -q -a {{.CORE_SHA}} {{.BIN}}/entaxis-systems || { echo "{{.BIN}}/entaxis-systems is not of core {{.CORE_SHA}}{{":"}} task binaries TARGET={{.TARGET}}"; exit 1; }
       - rm -rf {{.ROOT}} {{.ROOT}}.tar.gz && mkdir -p {{.ROOT}}/bin {{.ROOT}}/systems {{.ROOT}}/ui {{.ROOT}}/entaxis
-      - cp {{.CORE}}/target/release/entaxis-systems {{.CORE}}/target/release/entaxis-realize {{.ROOT}}/bin/
+      - cp {{.BIN}}/entaxis-systems {{.BIN}}/entaxis-realize {{.ROOT}}/bin/
       - git -C {{.SYSTEMS}} archive HEAD specs docs/gaps.yaml | tar -x -C {{.ROOT}}/systems
       - git -C {{.UI}} archive HEAD page ui-kit | tar -x -C {{.ROOT}}/ui
       - git -C {{.TASKFILE_DIR}} archive HEAD embedded | tar -x -C {{.ROOT}}/entaxis
@@ -55,34 +86,35 @@ tasks:
       - cd {{.DIST}} && sha256sum {{.NAME}}.tar.gz > {{.NAME}}.tar.gz.sha256
 
   smoke:
-    desc: "The packed release, unpacked into a scratch directory with no checkout beside it, answers: its version, a package that uses the standard library, the catalog, and a schema"
+    desc: "The packed Linux release, unpacked with no checkout beside it, answers (tools/smoke): its version and help, a package that uses the standard library, the catalog, and a schema. The macOS archive smokes on a macOS runner: task stage, then the macos workflow"
     deps: [build]
-    vars:
-      T:
-        sh: mkdir -p {{.DIST}} && mktemp -d -p {{.DIST}} smoke.XXXXXX
     cmds:
-      - tar -C {{.T}} -xzf {{.ROOT}}.tar.gz
-      - '{{.T}}/{{.NAME}}/bin/entaxis-systems --version'
-      - |
-        mkdir -p {{.T}}/w
-        printf 'format: entaxis:systems/1\npackage: smoke\nsummary: s\nlayer: domain\nuses: [computer-science]\n' > {{.T}}/w/smoke.yaml
-        cd {{.T}}/w && env -u ENTAXIS_STDLIB {{.T}}/{{.NAME}}/bin/entaxis-systems check > {{.T}}/c1.out 2>&1 || true
-        grep "problem(s)" {{.T}}/c1.out && grep -q ", 0 problem(s)" {{.T}}/c1.out
-      - |
-        cd {{.T}}/{{.NAME}}/systems && env -u ENTAXIS_STDLIB ../bin/entaxis-systems -w specs/pillars -w specs/std -w specs/domains -w specs/examples -w specs/vendors -w specs/brands check > {{.T}}/c2.out 2>&1 || true
-        grep "problem(s)" {{.T}}/c2.out && grep -q ", 0 problem(s)" {{.T}}/c2.out
-      - |
-        printf '{"type": "object", "properties": {"a": {"type": "string"}}}\n' > {{.T}}/s.json
-        env -u ENTAXIS_RELEASE_DIR {{.T}}/{{.NAME}}/bin/entaxis-realize validate json-schema 2020-12 {{.T}}/s.json && echo "schema: valid"
-      - rm -rf {{.T}}
+      - '{{.TASKFILE_DIR}}/tools/smoke {{.ROOT}}.tar.gz'
+
+  apple:
+    desc: "The aarch64-apple-darwin archive of the same commits: binaries cross-built with zig and checked statically, then packed (run after task binaries)"
+    cmds:
+      - '{{.TASK_EXE}} binaries TARGET={{.APPLE_TARGET}}'
+      - '{{.TASK_EXE}} build TARGET={{.APPLE_TARGET}}'
+
+  stage:
+    desc: "Upload dist/<name>.tar.gz of TARGET and its sha256 to the draft release staging (never public) and dispatch the macos workflow on it; the run's link is printed"
+    cmds:
+      - gh release view staging -R entaxis/entaxis > /dev/null 2>&1 || gh release create staging -R entaxis/entaxis --draft --title staging --notes 'The archives a release is about to carry, for the macos workflow. A draft, never published.'
+      - gh release upload staging {{.ROOT}}.tar.gz {{.ROOT}}.tar.gz.sha256 -R entaxis/entaxis --clobber
+      - gh workflow run macos.yml -R entaxis/entaxis -f release=staging
+      - echo "the run{{":"}} gh run list -R entaxis/entaxis -w macos -L 1"
 
   publish:
-    desc: "Tag the release commit and publish dist/<name>.tar.gz with its sha256 as the GitHub release TAG of entaxis/entaxis"
+    desc: "Tag the release commit and publish the Linux and macOS archives of the version (dist/<name>.tar.gz with its sha256; task smoke and task apple first) as the GitHub release TAG of entaxis/entaxis; the macos workflow then smokes the published macOS archive"
     deps: [smoke]
     cmds:
+      - |
+        grep -q '"core":"{{.CORE_SHA}}","systems":"{{.SYSTEMS_SHA}}","ui":"{{.UI_SHA}}","release":"{{.RELEASE_SHA}}"' {{.DIST}}/{{.APPLE_NAME}}/release.json || { echo "dist/{{.APPLE_NAME}} is not of these commits: task apple"; exit 1; }
+        cd {{.DIST}} && sha256sum -c {{.APPLE_NAME}}.tar.gz.sha256
       - |
         git -C {{.TASKFILE_DIR}} tag -a '{{.TAG}}' -m 'entaxis {{.VERSION}}: core {{.CORE_SHA}}, systems {{.SYSTEMS_SHA}}, ui {{.UI_SHA}}'
       - |
         git -C {{.TASKFILE_DIR}} push origin main '{{.TAG}}'
       - |
-        gh release create '{{.TAG}}' {{.ROOT}}.tar.gz {{.ROOT}}.tar.gz.sha256 -R entaxis/entaxis --title 'entaxis {{.VERSION}}' --notes 'entaxis-systems and entaxis-realize for {{.TARGET}}, built from core {{.CORE_SHA}} and systems {{.SYSTEMS_SHA}} (ui {{.UI_SHA}}). Unpack and run bin/entaxis-systems: the standard library, the catalog, the live page and the published schemas come with it; release.json names the commits.'
+        gh release create '{{.TAG}}' {{.DIST}}/{{.HOST_NAME}}.tar.gz {{.DIST}}/{{.HOST_NAME}}.tar.gz.sha256 {{.DIST}}/{{.APPLE_NAME}}.tar.gz {{.DIST}}/{{.APPLE_NAME}}.tar.gz.sha256 -R entaxis/entaxis --title 'entaxis {{.VERSION}}' --notes 'entaxis-systems and entaxis-realize for {{.HOST_TARGET}} and {{.APPLE_TARGET}} (macOS on Apple Silicon), built from core {{.CORE_SHA}} and systems {{.SYSTEMS_SHA}} (ui {{.UI_SHA}}). Unpack and run bin/entaxis-systems: the standard library, the catalog, the live page and the published schemas come with it; release.json names the commits. On macOS see "Install on macOS" in the README.'

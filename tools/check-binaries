@@ -1,0 +1,40 @@
+#!/bin/sh
+# The static checks of a release's binaries: tools/check-binaries <target> <binary>...
+# Every target: the file is executable and names no path under $HOME of the machine it runs on.
+# An Apple target, read with llvm-otool (Linux) or otool (macOS): a Mach-O executable of the
+# target's architecture, a code signature (zig signs ad hoc; Apple Silicon runs no unsigned
+# code), and no library beyond libSystem. On macOS codesign verifies the signature too.
+set -eu
+target=$1
+shift
+for f in "$@"; do
+  test -x "$f" || { echo "$f: not an executable file"; exit 1; }
+  if [ -n "${HOME:-}" ] && grep -q -F "$HOME" "$f"; then
+    echo "$f names a path under $HOME"
+    exit 1
+  fi
+  case $target in
+    *-apple-darwin)
+      otool=$(command -v llvm-otool || command -v otool) || { echo "no llvm-otool or otool"; exit 1; }
+      case $target in
+        aarch64-*) arch=ARM64 ;;
+        x86_64-*) arch=X86_64 ;;
+        *) echo "$target: no Mach-O architecture known"; exit 1 ;;
+      esac
+      "$otool" -hv "$f" | grep -q "MH_MAGIC_64 *$arch .*EXECUTE" || { echo "$f: not a Mach-O $arch executable"; "$otool" -hv "$f"; exit 1; }
+      "$otool" -l "$f" | grep -q LC_CODE_SIGNATURE || { echo "$f: no code signature"; exit 1; }
+      libs=$("$otool" -L "$f" | tail -n +2 | awk '{print $1}')
+      for l in $libs; do
+        [ "$l" = /usr/lib/libSystem.B.dylib ] || { echo "$f links $l: only libSystem is allowed"; exit 1; }
+      done
+      if command -v codesign > /dev/null 2>&1; then
+        codesign --verify "$f"
+      fi
+      minos=$("$otool" -l "$f" | awk '/minos/ {print $2; exit}')
+      echo "$f: Mach-O $arch, signed, links $libs, minos $minos, no path under \$HOME"
+      ;;
+    *)
+      echo "$f: no path under \$HOME"
+      ;;
+  esac
+done
