@@ -33,7 +33,7 @@ jobs:
         run: |
           set -eu
           mkdir dist
-          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq "[.[] | select(.tag_name == \"$RELEASE\")][0].assets[] | select(.name | endswith(\"-$TARGET.tar.gz\") or endswith(\"-$TARGET.tar.gz.sha256\")) | \"\(.id) \(.name)\"" > assets
+          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq "[.[] | select(.tag_name == \"$RELEASE\")][0].assets // [] | .[] | select(.name | endswith(\"-$TARGET.tar.gz\") or endswith(\"-$TARGET.tar.gz.sha256\")) | \"\(.id) \(.name)\"" > assets
           test "$(wc -l < assets)" -eq 2 || { echo "release $RELEASE has no $TARGET archive with its sha256"; cat assets; exit 1; }
           while read -r id name; do
             gh api -H "Accept: application/octet-stream" "repos/$GITHUB_REPOSITORY/releases/assets/$id" > "dist/$name"
