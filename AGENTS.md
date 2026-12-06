@@ -45,7 +45,7 @@ release the tooling. So core is just the language tooling").
     release of that tag. It refuses a macOS archive of other commits.
 - `.github/workflows/macos.yml`: on a published release, on `workflow_dispatch` (a tag, or
   `staging`) and on a pull request that changes it or `tools/`: fetches the
-  `aarch64-apple-darwin` archive of the release and, on a `macos-14` runner, checks its sha256,
+  `aarch64-apple-darwin` archive of the release and, on a `macos-15` runner (arm64; `macos-14` is retired), checks its sha256,
   runs `tools/check-binaries` (with `codesign --verify`), `bin/entaxis-systems --help` and
   `tools/smoke`. It builds nothing and holds no secret: the sources stay private, the archive is
   what the release publishes.
