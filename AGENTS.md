@@ -48,7 +48,16 @@ release the tooling. So core is just the language tooling").
     dispatches the `macos` workflow on it, as the bot.
   - `task publish`: tags this repository's commit `v<version>+core.<sha>.systems.<sha>`, pushes
     the tag and publishes the Linux and macOS archives, each with its `.sha256`, as the GitHub
-    release of that tag, as the bot. It refuses a macOS archive of other commits.
+    release of that tag with `notes/<version>.md` as its text, as the bot. It refuses a macOS
+    archive of other commits.
+- `notes/<version>.md`: the announcement of a release, the text of its GitHub release (the
+  owner, 2026-12-06: "nice looking release announcements there with meaningful texts about what
+  has changed, fixed, delivered as features"). One file per version, written before the
+  release: a lead of what the release is, highlights, what is new, what is fixed, the measured
+  figures, what a user of the release before has to change, the catalog, what is known and
+  open, and how to install it. Every figure comes from the change report of the language
+  (`CHANGES.md` of the language's repository), which stays private. `task publish` refuses a
+  version without its committed file.
 - `.github/workflows/macos.yml`: on a published release, on `workflow_dispatch` (a tag, or
   `staging`) and on a pull request that changes it or `tools/`: fetches the
   `aarch64-apple-darwin` archive of the release and, on a `macos-15` runner (arm64; `macos-14` is retired), checks its sha256,

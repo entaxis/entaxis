@@ -26,6 +26,7 @@ vars:
   BIN: '{{.CORE}}/target/{{if ne .TARGET .HOST_TARGET}}{{.TARGET}}/{{end}}release'
   HOST_NAME: 'entaxis-{{.VERSION}}-{{.HOST_TARGET}}'
   APPLE_NAME: 'entaxis-{{.VERSION}}-{{.APPLE_TARGET}}'
+  NOTES: '{{.TASKFILE_DIR}}/notes/{{.VERSION}}.md'
 
 tasks:
   committed:
@@ -124,7 +125,7 @@ tasks:
       - echo "the run{{":"}} gh run list -R entaxis/entaxis -w macos -L 1"
 
   publish:
-    desc: "Tag the release commit and publish the Linux and macOS archives of the version (dist/<name>.tar.gz with its sha256; task smoke and task apple first) as the GitHub release TAG of entaxis/entaxis, as the bot (task bot; gh reads no account of the machine, the push goes over https with the bot's askpass and no credential helper); the macos workflow then smokes the published macOS archive"
+    desc: "Tag the release commit and publish the Linux and macOS archives of the version (dist/<name>.tar.gz with its sha256; task smoke and task apple first) as the GitHub release TAG of entaxis/entaxis with notes/<version>.md as its announcement, as the bot (task bot; gh reads no account of the machine, the push goes over https with the bot's askpass and no credential helper); the macos workflow then smokes the published macOS archive"
     deps: [smoke]
     env:
       GH_CONFIG_DIR: '{{.DIST}}/.gh'
@@ -136,6 +137,8 @@ tasks:
     cmds:
       - task: bot
       - |
+        test -z "$(git -C {{.TASKFILE_DIR}} status --porcelain -- notes)" && test -s {{.NOTES}} || { echo "no committed announcement of {{.VERSION}}: notes/{{.VERSION}}.md"; exit 1; }
+      - |
         grep -q '"core":"{{.CORE_SHA}}","systems":"{{.SYSTEMS_SHA}}","ui":"{{.UI_SHA}}","release":"{{.RELEASE_SHA}}"' {{.DIST}}/{{.APPLE_NAME}}/release.json || { echo "dist/{{.APPLE_NAME}} is not of these commits: task apple"; exit 1; }
         cd {{.DIST}} && sha256sum -c {{.APPLE_NAME}}.tar.gz.sha256
       - |
@@ -143,4 +146,4 @@ tasks:
       - |
         git -C {{.TASKFILE_DIR}} -c credential.helper= -c credential.https://github.com.helper= -c url.https://github.com/entaxis/.insteadOf=https://github.com/entaxis/ push https://github.com/entaxis/entaxis.git main '{{.TAG}}'
       - |
-        gh release create '{{.TAG}}' {{.DIST}}/{{.HOST_NAME}}.tar.gz {{.DIST}}/{{.HOST_NAME}}.tar.gz.sha256 {{.DIST}}/{{.APPLE_NAME}}.tar.gz {{.DIST}}/{{.APPLE_NAME}}.tar.gz.sha256 -R entaxis/entaxis --title 'entaxis {{.VERSION}}' --notes 'entaxis-systems and entaxis-realize for {{.HOST_TARGET}} and {{.APPLE_TARGET}} (macOS on Apple Silicon), built from core {{.CORE_SHA}} and systems {{.SYSTEMS_SHA}} (ui {{.UI_SHA}}). Unpack and run bin/entaxis-systems: the standard library, the catalog, the live page and the published schemas come with it; release.json names the commits. On macOS see "Install on macOS" in the README.'
+        gh release create '{{.TAG}}' {{.DIST}}/{{.HOST_NAME}}.tar.gz {{.DIST}}/{{.HOST_NAME}}.tar.gz.sha256 {{.DIST}}/{{.APPLE_NAME}}.tar.gz {{.DIST}}/{{.APPLE_NAME}}.tar.gz.sha256 -R entaxis/entaxis --title 'entaxis {{.VERSION}}' --notes-file {{.NOTES}}
