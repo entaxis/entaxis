@@ -71,7 +71,7 @@ tasks:
       - cd {{.SYSTEMS}} && ENTAXIS_STDLIB={{.SYSTEMS}} {{.CORE}}/target/release/entaxis-systems -w specs/pillars -w specs/std -w specs/domains -w specs/examples -w specs/vendors -w specs/brands check
 
   build:
-    desc: "dist/<name>/ and dist/<name>.tar.gz for TARGET: bin/ (entaxis-systems, entaxis-realize), systems/ (the packages), ui/ (page/, ui-kit/), entaxis/ (embedded/) and release.json, the commits it is built from"
+    desc: "dist/<name>/ and dist/<name>.tar.gz for TARGET: bin/ (entaxis-systems, entaxis-realize), systems/ (the packages), ui/ (page/, ui-kit/), entaxis/ (embedded/) and release.json, the commits it is built from; every entry of the archive belongs to 0/0, no user of the machine that packed it"
     deps: [check]
     cmds:
       - grep -q -a {{.CORE_SHA}} {{.BIN}}/entaxis-systems || { echo "{{.BIN}}/entaxis-systems is not of core {{.CORE_SHA}}{{":"}} task binaries TARGET={{.TARGET}}"; exit 1; }
@@ -82,7 +82,9 @@ tasks:
       - git -C {{.TASKFILE_DIR}} archive HEAD embedded | tar -x -C {{.ROOT}}/entaxis
       - cp {{.TASKFILE_DIR}}/README.md {{.ROOT}}/README.md
       - printf '{"version":"%s","target":"%s","tag":"%s","core":"%s","systems":"%s","ui":"%s","release":"%s"}\n' '{{.VERSION}}' '{{.TARGET}}' '{{.TAG}}' '{{.CORE_SHA}}' '{{.SYSTEMS_SHA}}' '{{.UI_SHA}}' '{{.RELEASE_SHA}}' > {{.ROOT}}/release.json
-      - tar -C {{.DIST}} -czf {{.ROOT}}.tar.gz {{.NAME}}
+      - tar -C {{.DIST}} --owner=0 --group=0 --numeric-owner -czf {{.ROOT}}.tar.gz {{.NAME}}
+      - |
+        test -z "$(tar -tvzf {{.ROOT}}.tar.gz | awk '$2 != "0/0"' | head -1)" || { echo "{{.ROOT}}.tar.gz names a user or a group of the machine that packed it"; exit 1; }
       - cd {{.DIST}} && sha256sum {{.NAME}}.tar.gz > {{.NAME}}.tar.gz.sha256
 
   smoke:
@@ -97,24 +99,48 @@ tasks:
       - '{{.TASK_EXE}} binaries TARGET={{.APPLE_TARGET}}'
       - '{{.TASK_EXE}} build TARGET={{.APPLE_TARGET}}'
 
-  stage:
-    desc: "Upload dist/<name>.tar.gz of TARGET and its sha256 to the draft release staging (never public) and dispatch the macos workflow on it; the run's link is printed"
+  bot:
+    desc: "Refuse to reach GitHub as anyone but the bot: its installation token and its askpass are in $XDG_RUNTIME_DIR/entaxis-bot/, and every commit of this repository is the bot's"
     cmds:
+      - |
+        case "$(cat "$XDG_RUNTIME_DIR/entaxis-bot/token" 2> /dev/null)" in ghs_*) ;; *) echo "no installation token of the bot in $XDG_RUNTIME_DIR/entaxis-bot/token"; exit 1 ;; esac
+      - test -x "$XDG_RUNTIME_DIR/entaxis-bot/askpass" || { echo "no askpass of the bot in $XDG_RUNTIME_DIR/entaxis-bot/"; exit 1; }
+      - |
+        test "$(git -C {{.TASKFILE_DIR}} config user.name)" = 'entaxis-bot[bot]' || { echo "this checkout does not commit and tag as the bot"; exit 1; }
+      - |
+        test -z "$(git -C {{.TASKFILE_DIR}} log --format='%an%n%cn' | grep -v -x -F 'entaxis-bot[bot]' | head -1)" || { echo "a commit of this repository is not the bot's"; exit 1; }
+
+  stage:
+    desc: "Upload dist/<name>.tar.gz of TARGET and its sha256 to the draft release staging (never public) and dispatch the macos workflow on it, as the bot (task bot; gh reads no account of the machine); the run's link is printed"
+    env:
+      GH_CONFIG_DIR: '{{.DIST}}/.gh'
+      GH_TOKEN:
+        sh: cat "$XDG_RUNTIME_DIR/entaxis-bot/token" 2> /dev/null || true
+    cmds:
+      - task: bot
       - gh release view staging -R entaxis/entaxis > /dev/null 2>&1 || gh release create staging -R entaxis/entaxis --draft --title staging --notes 'The archives a release is about to carry, for the macos workflow. A draft, never published.'
       - gh release upload staging {{.ROOT}}.tar.gz {{.ROOT}}.tar.gz.sha256 -R entaxis/entaxis --clobber
       - gh workflow run macos.yml -R entaxis/entaxis -f release=staging
       - echo "the run{{":"}} gh run list -R entaxis/entaxis -w macos -L 1"
 
   publish:
-    desc: "Tag the release commit and publish the Linux and macOS archives of the version (dist/<name>.tar.gz with its sha256; task smoke and task apple first) as the GitHub release TAG of entaxis/entaxis; the macos workflow then smokes the published macOS archive"
+    desc: "Tag the release commit and publish the Linux and macOS archives of the version (dist/<name>.tar.gz with its sha256; task smoke and task apple first) as the GitHub release TAG of entaxis/entaxis, as the bot (task bot; gh reads no account of the machine, the push goes over https with the bot's askpass and no credential helper); the macos workflow then smokes the published macOS archive"
     deps: [smoke]
+    env:
+      GH_CONFIG_DIR: '{{.DIST}}/.gh'
+      GH_TOKEN:
+        sh: cat "$XDG_RUNTIME_DIR/entaxis-bot/token" 2> /dev/null || true
+      GIT_ASKPASS:
+        sh: echo "$XDG_RUNTIME_DIR/entaxis-bot/askpass"
+      GIT_TERMINAL_PROMPT: '0'
     cmds:
+      - task: bot
       - |
         grep -q '"core":"{{.CORE_SHA}}","systems":"{{.SYSTEMS_SHA}}","ui":"{{.UI_SHA}}","release":"{{.RELEASE_SHA}}"' {{.DIST}}/{{.APPLE_NAME}}/release.json || { echo "dist/{{.APPLE_NAME}} is not of these commits: task apple"; exit 1; }
         cd {{.DIST}} && sha256sum -c {{.APPLE_NAME}}.tar.gz.sha256
       - |
         git -C {{.TASKFILE_DIR}} tag -a '{{.TAG}}' -m 'entaxis {{.VERSION}}: core {{.CORE_SHA}}, systems {{.SYSTEMS_SHA}}, ui {{.UI_SHA}}'
       - |
-        git -C {{.TASKFILE_DIR}} push origin main '{{.TAG}}'
+        git -C {{.TASKFILE_DIR}} -c credential.helper= -c credential.https://github.com.helper= -c url.https://github.com/entaxis/.insteadOf=https://github.com/entaxis/ push https://github.com/entaxis/entaxis.git main '{{.TAG}}'
       - |
         gh release create '{{.TAG}}' {{.DIST}}/{{.HOST_NAME}}.tar.gz {{.DIST}}/{{.HOST_NAME}}.tar.gz.sha256 {{.DIST}}/{{.APPLE_NAME}}.tar.gz {{.DIST}}/{{.APPLE_NAME}}.tar.gz.sha256 -R entaxis/entaxis --title 'entaxis {{.VERSION}}' --notes 'entaxis-systems and entaxis-realize for {{.HOST_TARGET}} and {{.APPLE_TARGET}} (macOS on Apple Silicon), built from core {{.CORE_SHA}} and systems {{.SYSTEMS_SHA}} (ui {{.UI_SHA}}). Unpack and run bin/entaxis-systems: the standard library, the catalog, the live page and the published schemas come with it; release.json names the commits. On macOS see "Install on macOS" in the README.'

@@ -25,7 +25,9 @@ release the tooling. So core is just the language tooling").
     `slot --fetch target/release/entaxis-systems --fetch target/release/entaxis-realize`.
   - `task check`: the gate; the binary is of the core commit as committed, and the catalog
     checks clean with it.
-  - `task build`: `dist/entaxis-<version>-<target>/` and its `.tar.gz` with a `.sha256`.
+  - `task build`: `dist/entaxis-<version>-<target>/` and its `.tar.gz` with a `.sha256`. Every
+    entry of the archive belongs to `0/0` (`tar --owner=0 --group=0 --numeric-owner`); the task
+    fails on an archive that names a user or a group of the machine that packed it.
   - `task smoke`: `tools/smoke` on the Linux archive: unpacked where no checkout is beside it,
     it answers its version and help, a package that uses the standard library, the catalog,
     and a schema. It unpacks into `dist/smoke.*`, never `/tmp`, and removes it.
@@ -38,11 +40,15 @@ release the tooling. So core is just the language tooling").
     ad hoc), libSystem as its only library, and no path under `$HOME`. The gate (`task check`)
     stays the Linux binary's: both are of one core commit. zig is on this workstation, not on
     every build node: run it with `slot --here` until the node has it.
+  - `task bot`: refuses unless the bot's installation token (`ghs_...`) and its askpass are in
+    `$XDG_RUNTIME_DIR/entaxis-bot/`, this checkout commits as `entaxis-bot[bot]`, and every
+    commit of this repository has the bot as author and committer. `task stage` and
+    `task publish` run it first.
   - `task stage`: uploads TARGET's archive to the draft release `staging` (never public) and
-    dispatches the `macos` workflow on it.
+    dispatches the `macos` workflow on it, as the bot.
   - `task publish`: tags this repository's commit `v<version>+core.<sha>.systems.<sha>`, pushes
     the tag and publishes the Linux and macOS archives, each with its `.sha256`, as the GitHub
-    release of that tag. It refuses a macOS archive of other commits.
+    release of that tag, as the bot. It refuses a macOS archive of other commits.
 - `.github/workflows/macos.yml`: on a published release, on `workflow_dispatch` (a tag, or
   `staging`) and on a pull request that changes it or `tools/`: fetches the
   `aarch64-apple-darwin` archive of the release and, on a `macos-15` runner (arm64; `macos-14` is retired), checks its sha256,
@@ -68,4 +74,13 @@ another checkout (`../../../ui/ui-kit/` from `systems/specs/domains/`) holds in 
 ## Rules
 
 - No credential, no personal name, no source of the language in this repository: it is public.
+- Every interaction with GitHub is the bot's, never a person's account (the owner, 2026-12-06:
+  "ANY interaction must be with the bot token"): a commit, a tag, a push, a release, an asset,
+  a workflow run, a pull request and its merge each show who made them. `gh` runs with the bot's
+  token in `GH_TOKEN` and a `GH_CONFIG_DIR` that holds no account; a push goes to
+  `https://github.com/entaxis/entaxis.git` with the bot's askpass and no credential helper, never
+  over ssh with a person's key. `task stage` and `task publish` do both.
+- A branch lands on `main` by a fast-forward the bot pushes. The merge button of a pull request
+  writes the name of the account that pressed it into the merge commit.
+- An archive names no user or group of the machine that packed it (`task build` checks).
 - A release is built from commits only (`task committed`); `dist/` is not committed.
