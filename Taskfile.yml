@@ -43,7 +43,7 @@ tasks:
   binaries:host:
     internal: true
     cmds:
-      - ENTAXIS_RELEASE_BUILD=1 RUSTFLAGS="--remap-path-prefix=$HOME=/build -Cllvm-args=-use-source-filename-for-promoted-locals" ENTAXIS_BUILD_COMMIT={{.CORE_SHA}} cargo build --release --locked --manifest-path {{.CORE}}/Cargo.toml -p entaxis-systems -p entaxis-realize
+      - ENTAXIS_RELEASE_BUILD=1 RUSTFLAGS="--remap-path-prefix=$HOME=/build -Cllvm-args=-use-source-filename-for-promoted-locals" ENTAXIS_BUILD_COMMIT={{.CORE_SHA}} SLOT_GIT_HEAD={{.CORE_SHA}} SLOT_GIT_DIRTY=0 cargo build --release --locked --manifest-path {{.CORE}}/Cargo.toml -p entaxis-systems -p entaxis-realize
 
   binaries:apple:
     internal: true
@@ -60,7 +60,7 @@ tasks:
         MACOSX_DEPLOYMENT_TARGET={{.MACOS_MIN}}
         ENTAXIS_RELEASE_BUILD=1
         RUSTFLAGS="--remap-path-prefix=$HOME=/build -Cllvm-args=-use-source-filename-for-promoted-locals -Lnative={{.STUBS}} -Clink-arg=-Wl,-S"
-        ENTAXIS_BUILD_COMMIT={{.CORE_SHA}}
+        ENTAXIS_BUILD_COMMIT={{.CORE_SHA}} SLOT_GIT_HEAD={{.CORE_SHA}} SLOT_GIT_DIRTY=0
         cargo build --release --locked --manifest-path {{.CORE}}/Cargo.toml --target {{.TARGET}} -p entaxis-systems -p entaxis-realize
 
   check:

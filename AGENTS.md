@@ -18,6 +18,9 @@ release the tooling. So core is just the language tooling").
     RUSTFLAGS also holds `-Cllvm-args=-use-source-filename-for-promoted-locals`, the flag of
     core's `.cargo/config.toml` (which a build with RUSTFLAGS set does not read): core's
     `verification/perf/symbol-order.txt` names functions as that flag names them.
+    The tree state core's `--version` prints comes from `SLOT_GIT_HEAD` and `SLOT_GIT_DIRTY`;
+    `committed` has checked core is clean, so the task sets them to the core commit and `0`,
+    and the stamp reads `clean` whichever directory the job runs from.
     Through slot the build runs on a node; bring the binaries back with
     `slot --fetch target/release/entaxis-systems --fetch target/release/entaxis-realize`.
   - `task check`: the gate; the binary is of the core commit as committed, and the catalog
