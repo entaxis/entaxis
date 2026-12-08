@@ -53,6 +53,10 @@ release the tooling. So core is just the language tooling").
     the tag and publishes the Linux and macOS archives, each with its `.sha256`, as the GitHub
     release of that tag with `notes/<version>.md` as its text, as the bot. It refuses a macOS
     archive of other commits.
+  - `task publish-dev-tools DEV_TOOLS_ARCHIVE=<archive>`: publishes an archive of the developer
+    tools (§ A release of the developer tools) as a GitHub release of its own, as the bot.
+- `notes/dev-tools-<version>.md`: the announcement of a release of the developer tools, the text
+  of its GitHub release; `task publish-dev-tools` refuses a version without its committed file.
 - `notes/<version>.md`: the announcement of a release, the text of its GitHub release (the
   owner, 2026-12-06: "nice looking release announcements there with meaningful texts about what
   has changed, fixed, delivered as features"). One file per version, written before the
@@ -82,6 +86,26 @@ Core embeds nothing and finds each beside `bin/`: the library in `systems/`
 (`loadsnap::stdlib_dir`), the page and the schemas in `ui/` and `entaxis/`
 (`provided::release_root`). The layout mirrors the checkouts, so a path a package names to
 another checkout (`../../../ui/ui-kit/` from `systems/specs/domains/`) holds in a release too.
+
+## A release of the developer tools
+
+The developer tools (language server, scenario debugger, MCP server, Claude Code plugin, VS Code
+extension, Helix configuration) are released here too (the owner, 2026-12-07: "we make sure
+those things are distributable via our releases repo (entaxis)"; first release 2026-12-08,
+0.2.0 for entaxis 0.4.0). Their repository packs the archive (`tools/pack` of
+`entaxis-dev-tools`, from a commit, with its smoke test `tools/smoke`); this repository only
+publishes it:
+
+- One archive for Linux and macOS, `entaxis-dev-tools-<version>.tar.gz` with its `.sha256`: no
+  binary, the tools' own files under `entaxis-dev-tools/`, which a user unpacks into the
+  directory of the entaxis release its `release.json` names (`entaxis`, `core`, `systems`). Its
+  launchers take `../bin/entaxis-systems` and `../systems/specs` there and refuse a release of
+  other commits.
+- A GitHub release of its own, tag `dev-tools-v<version>+core.<sha>.systems.<sha>` on this
+  repository's commit, title `entaxis-dev-tools <version> (for entaxis <entaxis version>)`,
+  never marked latest (the latest release stays the language's). `task publish-dev-tools`
+  refuses it unless the entaxis release it names is tagged here and its announcement is
+  committed.
 
 ## Rules
 

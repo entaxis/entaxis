@@ -45,3 +45,17 @@ Then run it:
 ```
 entaxis-<version>-aarch64-apple-darwin/bin/entaxis-systems --help
 ```
+
+## Developer tools
+
+The language server, the scenario debugger, the MCP server for agents, the Claude Code plugin,
+the VS Code extension and the Helix configuration are released as their own archive,
+`entaxis-dev-tools-<version>.tar.gz` (the releases titled `entaxis-dev-tools`), one for Linux and
+macOS. Each is for one entaxis release, which its title names: unpack it into that release's
+directory, then read its `entaxis-dev-tools/README.md`.
+
+```
+gh release download -R entaxis/entaxis 'dev-tools-v0.2.0+core.fbd70c0a.systems.fdfd9d68' -p 'entaxis-dev-tools-*'
+sha256sum -c entaxis-dev-tools-0.2.0.tar.gz.sha256
+tar xzf entaxis-dev-tools-0.2.0.tar.gz -C entaxis-0.4.0-<target>
+```

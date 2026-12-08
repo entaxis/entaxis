@@ -147,3 +147,30 @@ tasks:
         git -C {{.TASKFILE_DIR}} -c credential.helper= -c credential.https://github.com.helper= -c url.https://github.com/entaxis/.insteadOf=https://github.com/entaxis/ push https://github.com/entaxis/entaxis.git main '{{.TAG}}'
       - |
         gh release create '{{.TAG}}' {{.DIST}}/{{.HOST_NAME}}.tar.gz {{.DIST}}/{{.HOST_NAME}}.tar.gz.sha256 {{.DIST}}/{{.APPLE_NAME}}.tar.gz {{.DIST}}/{{.APPLE_NAME}}.tar.gz.sha256 -R entaxis/entaxis --title 'entaxis {{.VERSION}}' --notes-file {{.NOTES}}
+
+  publish-dev-tools:
+    desc: "Publish an archive of entaxis-dev-tools (DEV_TOOLS_ARCHIVE: entaxis-dev-tools-<version>.tar.gz with its .sha256 beside it, packed by its tools/pack from a commit) as a GitHub release of its own, tag dev-tools-v<version>+core.<sha>.systems.<sha> on this repository's commit, notes/dev-tools-<version>.md its text, never marked latest; refused unless the entaxis release its release.json names is tagged here; as the bot (task bot)"
+    env:
+      GH_CONFIG_DIR: '{{.DIST}}/.gh'
+      GH_TOKEN:
+        sh: cat "$XDG_RUNTIME_DIR/entaxis-bot/token" 2> /dev/null || true
+      GIT_ASKPASS:
+        sh: echo "$XDG_RUNTIME_DIR/entaxis-bot/askpass"
+      GIT_TERMINAL_PROMPT: '0'
+    cmds:
+      - task: bot
+      - |
+        a='{{.DEV_TOOLS_ARCHIVE}}'
+        test -s "$a" && test -s "$a.sha256" || { echo "no archive and sha256: DEV_TOOLS_ARCHIVE=<dir>/entaxis-dev-tools-<version>.tar.gz"; exit 1; }
+        (cd "$(dirname "$a")" && sha256sum -c "$(basename "$a").sha256")
+        j="$(tar -xzOf "$a" entaxis-dev-tools/release.json)"
+        v="$(printf '%s' "$j" | jq -r .version)"; e="$(printf '%s' "$j" | jq -r .entaxis)"
+        c="$(printf '%s' "$j" | jq -r .core | cut -c1-8)"; s="$(printf '%s' "$j" | jq -r .systems | cut -c1-8)"
+        base="v$e+core.$c.systems.$s"
+        git -C {{.TASKFILE_DIR}} rev-parse -q --verify "refs/tags/$base" > /dev/null || { echo "entaxis $e of core $c and systems $s is not released here (no tag $base)"; exit 1; }
+        notes="{{.TASKFILE_DIR}}/notes/dev-tools-$v.md"
+        test -s "$notes" && test -z "$(git -C {{.TASKFILE_DIR}} status --porcelain -- notes)" || { echo "no committed announcement: notes/dev-tools-$v.md"; exit 1; }
+        tag="dev-tools-v$v+core.$c.systems.$s"
+        git -C {{.TASKFILE_DIR}} tag -a "$tag" -m "entaxis-dev-tools $v for entaxis $e: core $c, systems $s"
+        git -C {{.TASKFILE_DIR}} -c credential.helper= -c credential.https://github.com.helper= -c url.https://github.com/entaxis/.insteadOf=https://github.com/entaxis/ push https://github.com/entaxis/entaxis.git HEAD:main "$tag"
+        gh release create "$tag" "$a" "$a.sha256" -R entaxis/entaxis --title "entaxis-dev-tools $v (for entaxis $e)" --notes-file "$notes" --latest=false
