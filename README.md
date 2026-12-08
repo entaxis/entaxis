@@ -26,7 +26,7 @@ shasum -a 256 -c entaxis-*-aarch64-apple-darwin.tar.gz.sha256
 tar xzf entaxis-*-aarch64-apple-darwin.tar.gz
 ```
 
-or with curl, where `<version>` is the release's version (such as `0.3.0`):
+or with curl, where `<version>` is the release's version (such as `0.4.0`):
 
 ```
 curl -fLO https://github.com/entaxis/entaxis/releases/latest/download/entaxis-<version>-aarch64-apple-darwin.tar.gz

@@ -38,8 +38,11 @@ release the tooling. So core is just the language tooling").
     `-liconv`, which zig lacks; nothing in it is called, so an empty `libiconv.a` stands in.
     `tools/check-binaries` then holds each binary to Mach-O arm64, a code signature (zig signs
     ad hoc), libSystem as its only library, and no path under `$HOME`. The gate (`task check`)
-    stays the Linux binary's: both are of one core commit. zig is on this workstation, not on
-    every build node: run it with `slot --here` until the node has it.
+    stays the Linux binary's: both are of one core commit. The build node has zig
+    (`ZIG_VERSION`): through slot the cross-build runs there as the Linux build does, with
+    this checkout synced beside core for `tools/zig-cc` and `tools/zig-ar`; bring the binaries
+    back with `slot --fetch target/aarch64-apple-darwin/release/entaxis-systems --fetch
+    target/aarch64-apple-darwin/release/entaxis-realize` (releases 0.3.0 and 0.4.0).
   - `task bot`: refuses unless the bot's installation token (`ghs_...`) and its askpass are in
     `$XDG_RUNTIME_DIR/entaxis-bot/`, this checkout commits as `entaxis-bot[bot]`, and every
     commit of this repository has the bot as author and committer. `task stage` and
