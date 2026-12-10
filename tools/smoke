@@ -18,7 +18,7 @@ unset ENTAXIS_STDLIB ENTAXIS_RELEASE_DIR
 head -n 3 "$t/help.out"
 
 mkdir -p "$t/w"
-printf 'format: entaxis:systems/1\npackage: smoke\nsummary: s\nlayer: domain\nuses: [computer-science]\n' > "$t/w/smoke.yaml"
+printf '/// s\npackage smoke;\nlayer domain;\nuse computer-science;\n' > "$t/w/smoke.spec"
 (cd "$t/w" && "$bin/entaxis-systems" check) > "$t/c1.out" 2>&1 || true
 grep "problem(s)" "$t/c1.out" && grep -q ", 0 problem(s)" "$t/c1.out" || { tail -n 20 "$t/c1.out"; exit 1; }
 
