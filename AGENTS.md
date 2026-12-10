@@ -105,7 +105,10 @@ publishes it:
   repository's commit, title `entaxis-dev-tools <version> (for entaxis <entaxis version>)`,
   never marked latest (the latest release stays the language's). `task publish-dev-tools`
   refuses it unless the entaxis release it names is tagged here and its announcement is
-  committed.
+  committed. The entaxis release's tag is found in either form, the Rust core's
+  `v<version>+core.<sha>.systems.<sha>` or the Zig port's
+  `v<version>+zigcore.<sha>.zigrealize.<sha>.systems.<sha>` (0.5.0 on); the developer tools'
+  own tag keeps `core.<sha>`, the zigcore commit from 0.5.0 on.
 
 ## Rules
 

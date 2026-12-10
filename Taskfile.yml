@@ -166,8 +166,8 @@ tasks:
         j="$(tar -xzOf "$a" entaxis-dev-tools/release.json)"
         v="$(printf '%s' "$j" | jq -r .version)"; e="$(printf '%s' "$j" | jq -r .entaxis)"
         c="$(printf '%s' "$j" | jq -r .core | cut -c1-8)"; s="$(printf '%s' "$j" | jq -r .systems | cut -c1-8)"
-        base="v$e+core.$c.systems.$s"
-        git -C {{.TASKFILE_DIR}} rev-parse -q --verify "refs/tags/$base" > /dev/null || { echo "entaxis $e of core $c and systems $s is not released here (no tag $base)"; exit 1; }
+        base="$(git -C {{.TASKFILE_DIR}} tag -l "v$e+*" | grep -E "[+.](zig)?core\.$c\." | grep -E "\.systems\.$s\$" | head -1)"
+        test -n "$base" || { echo "entaxis $e of core $c and systems $s is not released here (no tag v$e+core.$c.systems.$s nor v$e+zigcore.$c.zigrealize.<sha>.systems.$s)"; exit 1; }
         notes="{{.TASKFILE_DIR}}/notes/dev-tools-$v.md"
         test -s "$notes" && test -z "$(git -C {{.TASKFILE_DIR}} status --porcelain -- notes)" || { echo "no committed announcement: notes/dev-tools-$v.md"; exit 1; }
         tag="dev-tools-v$v+core.$c.systems.$s"
