@@ -14,6 +14,7 @@ https://github.com/entaxis/entaxis/releases:
 |---|---|
 | `x86_64-unknown-linux-gnu` | Linux on x86-64, any distribution (static binaries) |
 | `aarch64-apple-darwin` | macOS 13 or later on Apple silicon (M1 or later) |
+| `x86_64-apple-darwin` | macOS 13 or later on an Intel processor |
 
 The archive of a target is `entaxis-<version>-<target>.tar.gz`.
 
@@ -109,12 +110,14 @@ ones beside `bin/`.
 
 - Linux: the binaries are static and run on any x86-64 distribution. Model checking runs on the
   CPU; the optional external Vulkan provider is not in the archive.
-- macOS: the binaries link the system's own library, libSystem, alone. What macOS cannot do as
-  Linux does is refused with a message that names the system: a pinned program does not start
-  (macOS cannot start a sealed copy of a program's bytes); a program under a sandbox policy is
-  refused with `no sandbox on macos`; `realize --run` and `--conform` with `--mode machine-sys`
-  or `machine-rt` are refused, since those modes run x86-64 Linux programs. `--mode eval` and
-  `--mode wasm` run as on Linux.
+- macOS, on Apple silicon and on Intel processors alike: the binaries link the system's own
+  library, libSystem, alone. What macOS cannot do as Linux does is refused with a message that
+  names the system: a pinned program does not start (macOS cannot start a sealed copy of a
+  program's bytes); a program under a sandbox policy is refused with `no sandbox on macos`;
+  `realize --run` and `--conform` with `--mode machine-sys` or `machine-rt` are refused, since
+  those modes run x86-64 Linux programs (on Apple silicon the message names the macOS program
+  `--out` writes, which an Intel Mac does not run either). `--mode eval` and `--mode wasm` run as
+  on Linux.
 
 ## Replay data
 

@@ -1,9 +1,12 @@
 #!/bin/sh
 # The static checks of a release's binaries: tools/check-binaries <target> <binary>...
 # Every target: the file is executable and names no path under $HOME of the machine it runs on.
-# An Apple target, read with llvm-otool (Linux) or otool (macOS): a Mach-O executable of the
-# target's architecture, a code signature (zig signs ad hoc; Apple Silicon runs no unsigned
-# code), and no library beyond libSystem. On macOS codesign verifies the signature too.
+# An Apple target, read with llvm-otool, llvm-objdump and llvm-nm (Linux) or otool, objdump and nm
+# (macOS): a Mach-O executable of the target's architecture, a code signature (zig signs ad hoc;
+# Apple Silicon runs no unsigned code), no library beyond libSystem, and no raw system call in its
+# code, the kernel reached through libSystem alone (aarch64: no `svc`; x86_64: no `syscall` or
+# `sysenter`). x86_64 also: no import of a function with 32-bit inode numbers, whose `$INODE64`
+# name is the one to call. On macOS codesign verifies the signature too.
 set -eu
 target=$1
 shift
@@ -16,9 +19,11 @@ for f in "$@"; do
   case $target in
     *-apple-darwin)
       otool=$(command -v llvm-otool || command -v otool) || { echo "no llvm-otool or otool"; exit 1; }
+      objdump=$(command -v llvm-objdump || command -v objdump) || { echo "no llvm-objdump or objdump"; exit 1; }
+      nm=$(command -v llvm-nm || command -v nm) || { echo "no llvm-nm or nm"; exit 1; }
       case $target in
-        aarch64-*) arch=ARM64 ;;
-        x86_64-*) arch=X86_64 ;;
+        aarch64-*) arch=ARM64 raw=svc ;;
+        x86_64-*) arch=X86_64 raw=syscall ;;
         *) echo "$target: no Mach-O architecture known"; exit 1 ;;
       esac
       "$otool" -hv "$f" | grep -q "MH_MAGIC_64 *$arch .*EXECUTE" || { echo "$f: not a Mach-O $arch executable"; "$otool" -hv "$f"; exit 1; }
@@ -31,7 +36,23 @@ for f in "$@"; do
         codesign --verify "$f"
       fi
       minos=$("$otool" -l "$f" | awk '/minos/ {print $2; exit}')
-      echo "$f: Mach-O $arch, signed, links $libs, minos $minos, no path under \$HOME"
+      # The raw system calls, counted in the instruction column of the disassembly (the first
+      # word after the address and its colon), so that a label naming one does not count.
+      calls=$("$objdump" -d --no-show-raw-insn "$f" |
+        awk -v arch="$arch" '$1 ~ /^[0-9a-f]+:$/ && (arch == "ARM64" ? $2 == "svc" : ($2 == "syscall" || $2 == "sysenter")) {n++} END {print n + 0}')
+      [ "$calls" = 0 ] || { echo "$f makes $calls raw system call(s) ($raw): the kernel is reached through libSystem alone"; exit 1; }
+      inode=''
+      if [ $arch = X86_64 ]; then
+        undefined=$("$nm" -u "$f" | awk '{print $NF}')
+        for s in _stat _lstat _fstat _fstatat _statfs _fstatfs _readdir _opendir; do
+          if printf '%s\n' "$undefined" | grep -q -x -F "$s"; then
+            echo "$f calls $s, a function with 32-bit inode numbers: call $s\$INODE64"
+            exit 1
+          fi
+        done
+        inode=', no 32-bit-inode call'
+      fi
+      echo "$f: Mach-O $arch, signed, links $libs, minos $minos, 0 $raw$inode, no path under \$HOME"
       ;;
     *)
       echo "$f: no path under \$HOME"

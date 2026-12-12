@@ -22,6 +22,7 @@ Each release has one archive per target, `entaxis-<version>-<target>.tar.gz`, ea
 |---|---|
 | `x86_64-unknown-linux-gnu` | Linux on x86-64, any distribution (static binaries) |
 | `aarch64-apple-darwin` | macOS 13 or later on Apple silicon (M1 or later) |
+| `x86_64-apple-darwin` | macOS 13 or later on an Intel processor |
 
 ## Install
 

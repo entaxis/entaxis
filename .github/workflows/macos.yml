@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       release:
-        description: "The release tag, or staging (the draft task stage uploads to)"
+        description: "The release tag, the release's draft by its tag, or staging"
         default: staging
   pull_request:
     paths:
@@ -15,21 +15,23 @@ on:
 
 permissions: {}
 
-env:
-  TARGET: aarch64-apple-darwin
-
 jobs:
   fetch:
-    name: fetch the macOS archive
+    name: fetch the ${{ matrix.target }} archive
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [aarch64-apple-darwin, x86_64-apple-darwin]
     steps:
       - name: download the archive and its sha256 from the release
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE: ${{ github.event.release.tag_name || inputs.release || 'staging' }}
+          TARGET: ${{ matrix.target }}
         run: |
           set -eu
           mkdir dist
@@ -41,23 +43,44 @@ jobs:
           cd dist && sha256sum -c ./*.sha256
       - uses: actions/upload-artifact@v5
         with:
-          name: archive
+          name: archive-${{ matrix.target }}
           path: dist/
           retention-days: 7
 
   smoke:
-    name: static checks and smoke on macOS
+    name: static checks and smoke on ${{ matrix.runner }} (${{ matrix.target }})
     needs: fetch
-    runs-on: macos-15
+    if: ${{ !cancelled() && needs.fetch.result != 'skipped' }}
+    runs-on: ${{ matrix.runner }}
     permissions:
       contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: aarch64-apple-darwin
+            runner: macos-15
+            arch: arm64
+          - target: x86_64-apple-darwin
+            runner: macos-15-intel
+            arch: x86_64
+    env:
+      TARGET: ${{ matrix.target }}
     steps:
+      - name: the processor runs the archive natively
+        run: |
+          set -eu
+          sw_vers
+          uname -m
+          test "$(uname -m)" = "${{ matrix.arch }}" || { echo "this runner is $(uname -m), not ${{ matrix.arch }}"; exit 1; }
+          translated=$(sysctl -in sysctl.proc_translated || true)
+          test "$translated" != 1 || { echo "this job runs under Rosetta 2: a translated run does not count"; exit 1; }
       - uses: actions/checkout@v5
         with:
           sparse-checkout: tools
       - uses: actions/download-artifact@v5
         with:
-          name: archive
+          name: archive-${{ matrix.target }}
           path: dist
       - name: sha256
         run: cd dist && shasum -a 256 -c ./*.sha256
@@ -67,8 +90,6 @@ jobs:
           a=$(ls dist/*-"$TARGET".tar.gz)
           n=$(basename "$a" .tar.gz)
           mkdir unpacked && tar -C unpacked -xzf "$a"
-          sw_vers
-          uname -m
           tools/check-binaries "$TARGET" "unpacked/$n/bin/entaxis-systems" "unpacked/$n/bin/entaxis-realize"
           cat "unpacked/$n/release.json"
       - name: help
