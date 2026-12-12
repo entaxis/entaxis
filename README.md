@@ -1,61 +1,64 @@
 # entaxis
 
-Binary releases of `entaxis-systems`, the command line of the entaxis:systems/1 language, with
-its standard library and its catalog of packages.
+Binary releases of entaxis:systems/1: `entaxis-systems`, the language's command line, and
+`entaxis-realize`, its realization tool, with the standard library, the catalog of packages and
+the language reference.
 
-The source is not published. Each release is built from one commit of the language and one
-commit of the catalog that passed their checks together; its `release.json` names both, and
-`entaxis-systems --version` names the language's.
+The source is not published. Each release is built from commits that passed their checks
+together; its `release.json` names them, and `entaxis-systems --version` names the binary's.
+[`archive/README.md`](archive/README.md) is the README every archive carries: what it holds,
+the platforms, the developer tools.
 
-A release is one archive for one target. Unpack it and run `bin/entaxis-systems`: the standard
-library and the catalog (`systems/`), the live page of `entaxis-systems serve` (`ui/page/`) and
-the published schemas `entaxis-realize validate` checks against (`entaxis/embedded/`) come with
-it.
+`embedded/` holds the published schemas `entaxis-realize validate` checks against: the JSON
+Schema, OpenAPI and AsyncAPI metaschemas and a Kubernetes 1.31 subset. A release carries the same
+files under `entaxis/embedded/`, and its binaries embed them.
 
-`embedded/` holds those schemas: the JSON Schema, OpenAPI and AsyncAPI metaschemas and a
-Kubernetes 1.31 subset.
+## Archives
 
-## Install on macOS
+Each release has one archive per target, `entaxis-<version>-<target>.tar.gz`, each with its
+`.sha256` ([the latest release](https://github.com/entaxis/entaxis/releases/latest)):
 
-The `aarch64-apple-darwin` archive is for a Mac with Apple Silicon (M1 or later) and macOS 13
-or later. Download it with the GitHub command line:
+| target | for |
+|---|---|
+| `x86_64-unknown-linux-gnu` | Linux on x86-64, any distribution (static binaries) |
+| `aarch64-apple-darwin` | macOS 13 or later on Apple silicon (M1 or later) |
 
+## Install
+
+`<version>` is the release's version, `<target>` a target from the table.
+
+```sh
+curl -fLO https://github.com/entaxis/entaxis/releases/latest/download/entaxis-<version>-<target>.tar.gz
+curl -fLO https://github.com/entaxis/entaxis/releases/latest/download/entaxis-<version>-<target>.tar.gz.sha256
+sha256sum -c entaxis-<version>-<target>.tar.gz.sha256      # on macOS: shasum -a 256 -c
+tar xzf entaxis-<version>-<target>.tar.gz
+mkdir -p "$HOME/.local/share/entaxis-releases"
+mv entaxis-<version>-<target> "$HOME/.local/share/entaxis-releases/"
+ln -sfn entaxis-<version>-<target> "$HOME/.local/share/entaxis-releases/current"
+export PATH="$HOME/.local/share/entaxis-releases/current/bin:$PATH"
+entaxis-systems --version
 ```
-gh release download -R entaxis/entaxis -p '*-aarch64-apple-darwin.tar.gz*'
-shasum -a 256 -c entaxis-*-aarch64-apple-darwin.tar.gz.sha256
-tar xzf entaxis-*-aarch64-apple-darwin.tar.gz
-```
 
-or with curl, where `<version>` is the release's version (such as `0.4.0`):
-
-```
-curl -fLO https://github.com/entaxis/entaxis/releases/latest/download/entaxis-<version>-aarch64-apple-darwin.tar.gz
-tar xzf entaxis-<version>-aarch64-apple-darwin.tar.gz
-```
-
-The binaries are signed ad hoc but not notarized. macOS quarantines an archive downloaded in a
-browser and refuses to start its binaries. To clear that once:
-
-```
-xattr -dr com.apple.quarantine entaxis-<version>-aarch64-apple-darwin
-```
-
-Then run it:
-
-```
-entaxis-<version>-aarch64-apple-darwin/bin/entaxis-systems --help
-```
+Keep the directory whole: the binaries find the library beside `bin/`. Add the `export` line to
+your shell's startup file to keep it. On macOS the binaries are signed ad hoc and not notarized;
+an archive downloaded in a browser is quarantined, and `xattr -dr com.apple.quarantine
+entaxis-<version>-<target>` clears that once. [`archive/README.md`](archive/README.md#install)
+explains each step.
 
 ## Developer tools
 
 The language server, the scenario debugger, the MCP server for agents, the Claude Code plugin,
-the VS Code extension and the Helix configuration are released as their own archive,
-`entaxis-dev-tools-<version>.tar.gz` (the releases titled `entaxis-dev-tools`), one for Linux and
-macOS. Each is for one entaxis release, which its title names: unpack it into that release's
-directory, then read its `entaxis-dev-tools/README.md`.
+the VS Code extension and the Helix configuration are released apart, as
+`entaxis-dev-tools-<version>.tar.gz` with its `.sha256`, one archive for Linux and macOS, in the
+releases titled `entaxis-dev-tools <version> (for entaxis <entaxis version>)`. Each is built for
+the one entaxis release its title names and refuses to run beside another. Unpack it into that
+release's directory, then read its `entaxis-dev-tools/README.md`:
 
+```sh
+cd "$HOME/.local/share/entaxis-releases/current"
+gh release download -R entaxis/entaxis '<its tag>' -p 'entaxis-dev-tools-*'
+sha256sum -c entaxis-dev-tools-<version>.tar.gz.sha256      # on macOS: shasum -a 256 -c
+tar xzf entaxis-dev-tools-<version>.tar.gz
 ```
-gh release download -R entaxis/entaxis 'dev-tools-v0.2.0+core.fbd70c0a.systems.fdfd9d68' -p 'entaxis-dev-tools-*'
-sha256sum -c entaxis-dev-tools-0.2.0.tar.gz.sha256
-tar xzf entaxis-dev-tools-0.2.0.tar.gz -C entaxis-0.4.0-<target>
-```
+
+Its tag is `dev-tools-v<version>+core.<commit>.systems.<commit>`, as the release's page shows.

@@ -6,73 +6,176 @@ release the tooling. So core is just the language tooling").
 
 ## Layout
 
+- `archive/README.md`: the README every archive carries, its `README.md`. A release passes it to
+  entaxis-realize's `tools/release/release` as `--readme <this checkout>/archive/README.md`
+  (§ A release); the script's default, this checkout's `README.md`, is the repository's page,
+  not the archive's. Releases 0.5.0 to 0.6.2 carried a README written for each release and
+  committed nowhere. The text names no version: `release.json` and `--version` say it, so the
+  file does not go stale with a release. The release's leak scan reads it as every other file:
+  no path under a home directory, no `~/` directory, no name.
+- `README.md`: the repository's page: the targets, the install, the developer tools, with
+  placeholders where a version would go stale. Its table of archives and its install steps are
+  those of `archive/README.md`: a change to one is made to both. Each target a release publishes
+  is a row of both tables; a new target (the Intel Mac archive is the next) adds its row to both
+  in the change that adds it to the release.
 - `embedded/`: the published schemas the validators check written artifacts against (core
   `src/validators.rs`): the JSON Schema metaschemas (draft-07, 2019-09, 2020-12), the OpenAPI
   schemas (3.0, 3.1), the AsyncAPI schemas (2.6.0, 3.0.0) and the Kubernetes 1.31 subset, fetched
-  2026-12-02 (sources and licences: the module doc of core `src/validators.rs`).
-- `Taskfile.yml`: the release, from the checkouts beside this one (`../core`, `../systems`,
-  `../ui`; `ENTAXIS_CORE`, `ENTAXIS_SYSTEMS`, `ENTAXIS_UI` name others), each at a commit:
-  - `task binaries`: `entaxis-systems` and `entaxis-realize` of the core commit, the commit
-    stamped (`ENTAXIS_BUILD_COMMIT`). A release build (`ENTAXIS_RELEASE_BUILD=1`, core 4d03596b)
-    with `--remap-path-prefix=$HOME=/build`: it fails when a binary names a path under `$HOME`.
-    RUSTFLAGS also holds `-Cllvm-args=-use-source-filename-for-promoted-locals`, the flag of
-    core's `.cargo/config.toml` (which a build with RUSTFLAGS set does not read): core's
-    `verification/perf/symbol-order.txt` names functions as that flag names them.
-    The tree state core's `--version` prints comes from `SLOT_GIT_HEAD` and `SLOT_GIT_DIRTY`;
-    `committed` has checked core is clean, so the task sets them to the core commit and `0`,
-    and the stamp reads `clean` whichever directory the job runs from.
-    Through slot the build runs on a node; bring the binaries back with
-    `slot --fetch target/release/entaxis-systems --fetch target/release/entaxis-realize`.
-  - `task check`: the gate; the binary is of the core commit as committed, and the catalog
-    checks clean with it.
-  - `task build`: `dist/entaxis-<version>-<target>/` and its `.tar.gz` with a `.sha256`. Every
-    entry of the archive belongs to `0/0` (`tar --owner=0 --group=0 --numeric-owner`); the task
-    fails on an archive that names a user or a group of the machine that packed it.
-  - `task smoke`: `tools/smoke` on the Linux archive: unpacked where no checkout is beside it,
-    it answers its version and help, a package that uses the standard library, the catalog,
-    and a schema. It unpacks into `dist/smoke.*`, never `/tmp`, and removes it.
-  - `task apple`: the `aarch64-apple-darwin` archive of the same commits (`task binaries
-    TARGET=aarch64-apple-darwin`, then `task build` for it). The binaries are cross-built on
-    Linux with zig (`ZIG_VERSION`; `tools/zig-cc`, `tools/zig-ar` as C compiler, archiver and
-    linker; zig carries the libSystem stubs, so no Apple SDK is used). Rust's std links
-    `-liconv`, which zig lacks; nothing in it is called, so an empty `libiconv.a` stands in.
-    `tools/check-binaries` then holds each binary to Mach-O arm64, a code signature (zig signs
-    ad hoc), libSystem as its only library, and no path under `$HOME`. The gate (`task check`)
-    stays the Linux binary's: both are of one core commit. The build node has zig
-    (`ZIG_VERSION`): through slot the cross-build runs there as the Linux build does, with
-    this checkout synced beside core for `tools/zig-cc` and `tools/zig-ar`; bring the binaries
-    back with `slot --fetch target/aarch64-apple-darwin/release/entaxis-systems --fetch
-    target/aarch64-apple-darwin/release/entaxis-realize` (releases 0.3.0 and 0.4.0).
-  - `task bot`: refuses unless the bot's installation token (`ghs_...`) and its askpass are in
-    `$XDG_RUNTIME_DIR/entaxis-bot/`, this checkout commits as `entaxis-bot[bot]`, and every
-    commit of this repository has the bot as author and committer. `task stage` and
-    `task publish` run it first.
-  - `task stage`: uploads TARGET's archive to the draft release `staging` (never public) and
-    dispatches the `macos` workflow on it, as the bot.
-  - `task publish`: tags this repository's commit `v<version>+core.<sha>.systems.<sha>`, pushes
-    the tag and publishes the Linux and macOS archives, each with its `.sha256`, as the GitHub
-    release of that tag with `notes/<version>.md` as its text, as the bot. It refuses a macOS
-    archive of other commits.
-  - `task publish-dev-tools DEV_TOOLS_ARCHIVE=<archive>`: publishes an archive of the developer
-    tools (§ A release of the developer tools) as a GitHub release of its own, as the bot.
-- `notes/dev-tools-<version>.md`: the announcement of a release of the developer tools, the text
-  of its GitHub release; `task publish-dev-tools` refuses a version without its committed file.
+  2026-12-02 (sources and licences: the module doc of core `src/validators.rs`). Releases 0.4.0
+  and earlier packed this directory as `entaxis/embedded/`. From 0.5.0 `tools/release/release`
+  takes the archive's `entaxis/embedded/` from entaxis-realize's `data/validate/`, whose files
+  the binaries embed; they are the same 24 files (`diff -r` against the 0.6.2 archive: no
+  difference).
 - `notes/<version>.md`: the announcement of a release, the text of its GitHub release (the
   owner, 2026-12-06: "nice looking release announcements there with meaningful texts about what
   has changed, fixed, delivered as features"). One file per version, written before the
   release: a lead of what the release is, highlights, what is new, what is fixed, the measured
   figures, what a user of the release before has to change, the catalog, what is known and
-  open, and how to install it. Every figure comes from the change report of the language
-  (`CHANGES.md` of the language's repository), which stays private. `task publish` refuses a
-  version without its committed file.
-- `.github/workflows/macos.yml`: on a published release, on `workflow_dispatch` (a tag, or
-  `staging`) and on a pull request that changes it or `tools/`: fetches the
-  `aarch64-apple-darwin` archive of the release and, on a `macos-15` runner (arm64; `macos-14` is retired), checks its sha256,
-  runs `tools/check-binaries` (with `codesign --verify`), `bin/entaxis-systems --help` and
-  `tools/smoke`. It builds nothing and holds no secret: the sources stay private, the archive is
-  what the release publishes.
+  open, and how to install it, and the `sha256` line of every archive. Every figure comes from
+  the change report of the language (`CHANGES.md` of the language's repository), which stays
+  private. It is the only change of the release commit (§ A release).
+- `notes/dev-tools-<version>.md`: the announcement of a release of the developer tools, the text
+  of its GitHub release; `task publish-dev-tools` refuses a version without its committed file.
+- `tools/check-binaries`: the static checks of a macOS binary (Mach-O arm64, a code signature,
+  libSystem alone, no path under `$HOME`). `tools/release/release --target aarch64-apple-darwin`
+  runs it from `--release-repo`, and the `macos` workflow on the runner.
+- `tools/smoke`: an archive unpacked with no checkout beside it answers its version and help, a
+  package that uses the standard library, the catalog, and a schema. The `macos` workflow runs
+  it on the macOS archive; `tools/release/release` smokes the Linux archive with its own copy of
+  the same steps.
+- `tools/zig-cc`, `tools/zig-ar`: the cargo cross-build of releases 0.3.0 and 0.4.0 only.
+- `.github/workflows/macos.yml`: on a published release, on `workflow_dispatch` (a tag, the
+  draft of a release by its tag, or `staging`) and on a pull request that changes it or
+  `tools/`: fetches the `aarch64-apple-darwin` archive of the release and, on a `macos-15` runner
+  (arm64; `macos-14` is retired), checks its sha256, runs `tools/check-binaries` (with
+  `codesign --verify`), `bin/entaxis-systems --help` and `tools/smoke`. It builds nothing and
+  holds no secret: the sources stay private, the archive is what the release publishes.
+- `Taskfile.yml`: in use from 0.5.0 on are `task bot` and `task publish-dev-tools` alone. Every
+  other task is the path of releases 0.4.0 and earlier (§ Releases 0.4.0 and earlier); none of
+  them builds a release of the Zig port. The file's variables read the checkouts beside this one
+  (`../core`, `../systems`, `../ui`; `ENTAXIS_CORE`, `ENTAXIS_SYSTEMS`, `ENTAXIS_UI` name
+  others) for every task: from a worktree with no such checkouts beside it, set the three.
+  - `task bot`: refuses unless the bot's installation token (`ghs_...`) and its askpass are in
+    `$XDG_RUNTIME_DIR/entaxis-bot/`, this checkout commits as `entaxis-bot[bot]`, and every
+    commit of this repository has the bot as author and committer. `task publish-dev-tools`,
+    `task stage` and `task publish` run it first.
+  - `task publish-dev-tools DEV_TOOLS_ARCHIVE=<archive>`: publishes an archive of the developer
+    tools (§ A release of the developer tools) as a GitHub release of its own, as the bot.
 
 ## A release
+
+From 0.5.0 a release is the Zig port's: built in entaxis-realize by `tools/release/release` (its
+build makes both binaries and sees entaxis-core as `deps/zigcore`) and published from this
+repository by the bot. Tag: `v<version>+zigcore.<sha>.zigrealize.<sha>.systems.<sha>`, each sha
+the first 8 hex digits of the entaxis-core, entaxis-realize and systems commit. Releases 0.5.0
+to 0.6.2 were made in these steps.
+
+1. The archives. In an entaxis-realize tree of the release commit whose `deps/zigcore` links to
+   an entaxis-core tree of its commit, once per target (`x86_64-unknown-linux-gnu`,
+   `aarch64-apple-darwin`):
+
+   ```
+   tools/release/release --version <version> --target <target> --out <dir> \
+     --zigcore-commit <sha> --zigrealize-commit <sha> --systems <sha> --ui <sha> \
+     --license <entaxis-core tree>/LICENSE --names <names list> \
+     --readme <this checkout>/archive/README.md \
+     --release-repo <this checkout> --release-commit <this repository's main>
+   ```
+
+   It builds both binaries with zig 0.16.0 through slot and checks them (Linux: static, each
+   `--version` names the version and both commits, `features` the reference; macOS: statically,
+   with `tools/check-binaries` of `--release-repo`, and no raw system call). It lays out the archive below, scans every file
+   for a path under the home directory, a `~/` directory and each line of the names list (kept
+   outside every repository; a release refuses to go without it), packs
+   `entaxis-<version>-<target>.tar.gz` (every entry `0/0`) with its `.sha256`, smokes the Linux
+   archive unpacked with no checkout beside it, and prints the tag and the publication commands.
+   It publishes nothing. Give `--readme` and `--systems`: their defaults are this checkout's
+   `README.md` and an old catalog commit.
+2. The macOS smoke. A macOS binary does not run on Linux: the bot uploads the macOS archive and
+   its `.sha256` to a draft release and dispatches the `macos` workflow on it (`gh workflow run
+   macos.yml -R entaxis/entaxis -f release=<draft>`). The draft was `staging` up to 0.6.1 (the
+   workflow refuses two macOS archives, so the one there before is deleted first) and the
+   release's own draft, named by its tag and holding every archive, for 0.6.2. Its run passes
+   before step 4.
+3. The announcement. `notes/<version>.md` holds the `sha256` lines of step 1, so it is written
+   after the archives and committed by the bot as the only change of the release commit, on the
+   commit `--release-commit` named. Every archive's `release.json` `release` thus names the
+   release commit's parent.
+4. Publication, on the owner's word, as the bot (§ Rules): the release commit pushed to `main`,
+   an annotated tag on it, pushed; then the GitHub release of the tag, titled `entaxis
+   <version>`, with `notes/<version>.md` as its text, every archive with its `.sha256`, the
+   release commit as its target, marked latest (`gh release create '<tag>' <archives>
+   --title 'entaxis <version>' --notes-file notes/<version>.md --target <release commit>
+   --verify-tag`, or the draft of step 2 published with `draft=false`, `make_latest=true`). The
+   `macos` workflow then smokes the published macOS archive.
+
+The archive:
+
+```
+bin/                 entaxis-systems, entaxis-realize (static on Linux; libSystem alone on macOS)
+systems/             specs/ and docs/gaps.yaml of the systems commit, entaxis.library.yaml (the library's version)
+ui/                  page/ (the live page), ui-kit/ (its web assets) of the ui commit
+entaxis/embedded/    the 24 published schemas, from entaxis-realize's data/validate/ (the binaries embed them)
+docs/reference/      entaxis-core's docs/reference/ of the commit built: the end-user reference
+README.md            archive/README.md of this repository (--readme)
+LICENSE              --license
+THIRD-PARTY-NOTICES  every third-party part of the binaries, with its licence text
+release.json         version, target, tag, core (the entaxis-core commit), zigrealize, reference (the Rust core the port follows), systems, ui, release (--release-commit), docs
+```
+
+The binaries find the library in `systems/` and the live page in `ui/` beside `bin/`
+(`ENTAXIS_STDLIB` and `ENTAXIS_UI_DIR` name others). The layout mirrors the checkouts, so a path
+a package names to another checkout (`../../../ui/ui-kit/` from `systems/specs/domains/`) holds
+in a release too.
+
+## Releases 0.4.0 and earlier
+
+Releases 0.2.0 to 0.4.0 were built from the Rust core with cargo by `Taskfile.yml`, from the
+checkouts beside this one, each at a commit, and tagged `v<version>+core.<sha>.systems.<sha>`.
+These tasks stay for that path; none of them builds a release from 0.5.0 on (they read
+`../core`'s `Cargo.toml` and `target/`):
+
+- `task committed`: refuses a checkout of core, systems, ui or this repository with
+  uncommitted changes.
+- `task binaries`: `entaxis-systems` and `entaxis-realize` of the core commit, the commit
+  stamped (`ENTAXIS_BUILD_COMMIT`). A release build (`ENTAXIS_RELEASE_BUILD=1`, core 4d03596b)
+  with `--remap-path-prefix=$HOME=/build`: it fails when a binary names a path under `$HOME`.
+  RUSTFLAGS also holds `-Cllvm-args=-use-source-filename-for-promoted-locals`, the flag of
+  core's `.cargo/config.toml` (which a build with RUSTFLAGS set does not read): core's
+  `verification/perf/symbol-order.txt` names functions as that flag names them.
+  The tree state core's `--version` prints comes from `SLOT_GIT_HEAD` and `SLOT_GIT_DIRTY`;
+  `committed` has checked core is clean, so the task sets them to the core commit and `0`,
+  and the stamp reads `clean` whichever directory the job runs from.
+  Through slot the build runs on a node; bring the binaries back with
+  `slot --fetch target/release/entaxis-systems --fetch target/release/entaxis-realize`.
+- `task check`: the gate; the binary is of the core commit as committed, and the catalog
+  checks clean with it.
+- `task build`: `dist/entaxis-<version>-<target>/` and its `.tar.gz` with a `.sha256`. Every
+  entry of the archive belongs to `0/0` (`tar --owner=0 --group=0 --numeric-owner`); the task
+  fails on an archive that names a user or a group of the machine that packed it. It copies
+  this repository's `README.md` into the archive.
+- `task smoke`: `tools/smoke` on the Linux archive, unpacked into `dist/smoke.*`, never `/tmp`,
+  and removed.
+- `task apple`: the `aarch64-apple-darwin` archive of the same commits (`task binaries
+  TARGET=aarch64-apple-darwin`, then `task build` for it). The binaries are cross-built on
+  Linux with zig (`ZIG_VERSION`; `tools/zig-cc`, `tools/zig-ar` as C compiler, archiver and
+  linker; zig carries the libSystem stubs, so no Apple SDK is used). Rust's std links
+  `-liconv`, which zig lacks; nothing in it is called, so an empty `libiconv.a` stands in.
+  `tools/check-binaries` then holds each binary to Mach-O arm64, a code signature (zig signs
+  ad hoc), libSystem as its only library, and no path under `$HOME`. The gate (`task check`)
+  stays the Linux binary's: both are of one core commit. The build node has zig
+  (`ZIG_VERSION`): through slot the cross-build runs there as the Linux build does, with
+  this checkout synced beside core for `tools/zig-cc` and `tools/zig-ar`; bring the binaries
+  back with `slot --fetch target/aarch64-apple-darwin/release/entaxis-systems --fetch
+  target/aarch64-apple-darwin/release/entaxis-realize` (releases 0.3.0 and 0.4.0).
+- `task stage`: uploads TARGET's archive to the draft release `staging` (never public) and
+  dispatches the `macos` workflow on it, as the bot.
+- `task publish`: tags this repository's commit `v<version>+core.<sha>.systems.<sha>`, pushes
+  the tag and publishes the Linux and macOS archives, each with its `.sha256`, as the GitHub
+  release of that tag with `notes/<version>.md` as its text, as the bot. It refuses a macOS
+  archive of other commits, and a version without its committed announcement.
+
+Their archive:
 
 ```
 bin/        entaxis-systems, entaxis-realize
@@ -82,10 +185,9 @@ entaxis/    embedded/ of this repository's commit
 release.json  version, target, tag and the commits of core, systems, ui and this repository
 ```
 
-Core embeds nothing and finds each beside `bin/`: the library in `systems/`
+The Rust core embeds nothing and finds each beside `bin/`: the library in `systems/`
 (`loadsnap::stdlib_dir`), the page and the schemas in `ui/` and `entaxis/`
-(`provided::release_root`). The layout mirrors the checkouts, so a path a package names to
-another checkout (`../../../ui/ui-kit/` from `systems/specs/domains/`) holds in a release too.
+(`provided::release_root`).
 
 ## A release of the developer tools
 
@@ -118,8 +220,10 @@ publishes it:
   a workflow run, a pull request and its merge each show who made them. `gh` runs with the bot's
   token in `GH_TOKEN` and a `GH_CONFIG_DIR` that holds no account; a push goes to
   `https://github.com/entaxis/entaxis.git` with the bot's askpass and no credential helper, never
-  over ssh with a person's key. `task stage` and `task publish` do both.
+  over ssh with a person's key. `task publish-dev-tools` does both.
 - A branch lands on `main` by a fast-forward the bot pushes. The merge button of a pull request
   writes the name of the account that pressed it into the merge commit.
-- An archive names no user or group of the machine that packed it (`task build` checks).
-- A release is built from commits only (`task committed`); `dist/` is not committed.
+- An archive names no user or group of the machine that packed it (`tools/release/release`
+  checks; `task build` on the path of 0.4.0 and earlier).
+- A release is built from commits only (`tools/release/release` refuses a tree with uncommitted
+  changes; `task committed` on the path of 0.4.0 and earlier); `dist/` is not committed.
