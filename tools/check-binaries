@@ -7,6 +7,11 @@
 # code, the kernel reached through libSystem alone (aarch64: no `svc`; x86_64: no `syscall` or
 # `sysenter`). x86_64 also: no import of a function with 32-bit inode numbers, whose `$INODE64`
 # name is the one to call. On macOS codesign verifies the signature too.
+# A Linux target, read with llvm-readelf and llvm-objdump, or readelf and objdump: an ELF64 file
+# for the target's machine, static (no program interpreter). aarch64 also: every system call
+# instruction is Linux's `svc #0` (macOS's is `svc #0x80`), and no instruction lies beyond
+# ARMv8.0-A, the processor every 64-bit ARM Linux machine has (no LSE atomic, CRC32,
+# cryptography-extension or SVE instruction).
 set -eu
 target=$1
 shift
@@ -53,6 +58,39 @@ for f in "$@"; do
         inode=', no 32-bit-inode call'
       fi
       echo "$f: Mach-O $arch, signed, links $libs, minos $minos, 0 $raw$inode, no path under \$HOME"
+      ;;
+    *-unknown-linux-gnu)
+      readelf=$(command -v llvm-readelf || command -v readelf) || { echo "no llvm-readelf or readelf"; exit 1; }
+      case $target in
+        aarch64-*) machine=AArch64 ;;
+        x86_64-*) machine='Advanced Micro Devices X86-64' ;;
+        *) echo "$target: no ELF machine known"; exit 1 ;;
+      esac
+      header=$("$readelf" -h "$f")
+      printf '%s\n' "$header" | grep -q "Class: *ELF64" || { echo "$f: not an ELF64 file"; exit 1; }
+      printf '%s\n' "$header" | grep -q "Machine: *$machine" || { echo "$f: not a file for $machine"; printf '%s\n' "$header" | grep Machine; exit 1; }
+      if "$readelf" -l "$f" | grep -q 'program interpreter'; then echo "$f: not static (it names a program interpreter)"; exit 1; fi
+      more=''
+      if [ "$machine" = AArch64 ]; then
+        objdump=$(command -v llvm-objdump || command -v objdump) || { echo "no llvm-objdump or objdump"; exit 1; }
+        # In the instruction column (the first word after the address and its colon): the `svc`
+        # instructions by their immediate (`#0`, GNU objdump's `#0x0`), and those of an extension
+        # beyond ARMv8.0-A. `n` counts every instruction: none means the disassembly failed.
+        set -- $("$objdump" -d --no-show-raw-insn "$f" | awk '
+          $1 !~ /^[0-9a-f]+:$/ { next }
+          { n++ }
+          $2 == "svc" { if ($3 == "#0" || $3 == "#0x0") linux++; else other++; next }
+          $2 ~ /^(cas|casp|ldadd|ldclr|ldeor|ldset|ldsmax|ldsmin|ldumax|ldumin|swp|stadd|stclr|steor|stset|stsmax|stsmin|stumax|stumin)(a|al|l)?(b|h)?$/ ||
+            $2 ~ /^crc32c?[bhwx]$/ ||
+            $2 ~ /^(aes[ed]|aesi?mc|sha1[chmp]|sha1su[01]|sha256h2?|sha256su[01]|sha512h2?|sha512su[01]|sm3.*|sm4e|sm4ekey|eor3|bcax|rax1|xar)$/ ||
+            ($2 ~ /^pmull2?$/ && $0 ~ /\.1q/) || $0 ~ /[ ,{]z[0-9]+\.[bhsdq]/ { beyond++ }
+          END { print n + 0, linux + 0, other + 0, beyond + 0 }')
+        [ "$1" -gt 0 ] || { echo "$f: $objdump disassembled no instruction"; exit 1; }
+        [ "$3" = 0 ] || { echo "$f holds $3 svc instruction(s) other than svc #0: a Linux binary calls the kernel by svc #0 alone"; exit 1; }
+        [ "$4" = 0 ] || { echo "$f holds $4 instruction(s) beyond ARMv8.0-A (LSE atomics, CRC32, cryptography, SVE)"; exit 1; }
+        more=", $2 svc #0 and 0 other, 0 beyond ARMv8.0-A"
+      fi
+      echo "$f: ELF64 $machine, static$more, no path under \$HOME"
       ;;
     *)
       echo "$f: no path under \$HOME"

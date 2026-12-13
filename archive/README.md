@@ -13,6 +13,7 @@ https://github.com/entaxis/entaxis/releases:
 | target | for |
 |---|---|
 | `x86_64-unknown-linux-gnu` | Linux on x86-64, any distribution (static binaries) |
+| `aarch64-unknown-linux-gnu` | Linux on 64-bit ARM (AArch64, ARMv8.0-A or later), any distribution (static binaries) |
 | `aarch64-apple-darwin` | macOS 13 or later on Apple silicon (M1 or later) |
 | `x86_64-apple-darwin` | macOS 13 or later on an Intel processor |
 
@@ -108,8 +109,12 @@ ones beside `bin/`.
 
 ## Platforms
 
-- Linux: the binaries are static and run on any x86-64 distribution. Model checking runs on the
-  CPU; the optional external Vulkan provider is not in the archive.
+- Linux: the binaries are static and run on any distribution, on x86-64 or on 64-bit ARM
+  (AArch64, ARMv8.0-A or later, with 4, 16 or 64 KiB pages). Model checking runs on the CPU; the
+  optional external Vulkan provider is not in the archive. On 64-bit ARM, `realize --run` and
+  `--conform` with `--mode machine-sys` or `machine-rt` are refused, since those modes run x86-64
+  Linux programs (the message names the AArch64 Linux program `--out` writes); `--mode eval` and
+  `--mode wasm` run as on x86-64.
 - macOS, on Apple silicon and on Intel processors alike: the binaries link the system's own
   library, libSystem, alone. What macOS cannot do as Linux does is refused with a message that
   names the system: a pinned program does not start (macOS cannot start a sealed copy of a

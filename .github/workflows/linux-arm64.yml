@@ -1,0 +1,85 @@
+name: linux-arm64
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      release:
+        description: "The release tag, the release's draft by its tag, or staging"
+        default: staging
+  pull_request:
+    paths:
+      - .github/workflows/linux-arm64.yml
+      - tools/**
+
+permissions: {}
+
+env:
+  TARGET: aarch64-unknown-linux-gnu
+
+jobs:
+  fetch:
+    name: fetch the aarch64-unknown-linux-gnu archive
+    if: >-
+      (github.event_name != 'release' || !startsWith(github.event.release.tag_name, 'dev-tools-v')) &&
+      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: download the archive and its sha256 from the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE: ${{ github.event.release.tag_name || inputs.release || 'staging' }}
+        run: |
+          set -eu
+          mkdir dist
+          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq "[.[] | select(.tag_name == \"$RELEASE\")][0].assets // [] | .[] | select(.name | endswith(\"-$TARGET.tar.gz\") or endswith(\"-$TARGET.tar.gz.sha256\")) | \"\(.id) \(.name)\"" > assets
+          test "$(wc -l < assets)" -eq 2 || { echo "release $RELEASE has no $TARGET archive with its sha256"; cat assets; exit 1; }
+          while read -r id name; do
+            gh api -H "Accept: application/octet-stream" "repos/$GITHUB_REPOSITORY/releases/assets/$id" > "dist/$name"
+          done < assets
+          cd dist && sha256sum -c ./*.sha256
+      - uses: actions/upload-artifact@v5
+        with:
+          name: archive-aarch64-unknown-linux-gnu
+          path: dist/
+          retention-days: 7
+
+  smoke:
+    name: static checks and smoke on ubuntu-24.04-arm (aarch64-unknown-linux-gnu)
+    needs: fetch
+    if: ${{ !cancelled() && needs.fetch.result != 'skipped' }}
+    runs-on: ubuntu-24.04-arm
+    permissions:
+      contents: read
+    steps:
+      - name: the processor runs the archive natively
+        run: |
+          set -eu
+          uname -srm
+          test "$(uname -s)" = Linux || { echo "this runner runs $(uname -s), not Linux"; exit 1; }
+          test "$(uname -m)" = aarch64 || { echo "this runner is $(uname -m), not aarch64"; exit 1; }
+          echo "page size: $(getconf PAGESIZE) bytes"
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: tools
+      - uses: actions/download-artifact@v5
+        with:
+          name: archive-aarch64-unknown-linux-gnu
+          path: dist
+      - name: sha256
+        run: cd dist && sha256sum -c ./*.sha256
+      - name: static checks of the binaries
+        run: |
+          set -eu
+          a=$(ls dist/*-"$TARGET".tar.gz)
+          n=$(basename "$a" .tar.gz)
+          mkdir unpacked && tar -C unpacked -xzf "$a"
+          tools/check-binaries "$TARGET" "unpacked/$n/bin/entaxis-systems" "unpacked/$n/bin/entaxis-realize"
+          cat "unpacked/$n/release.json"
+      - name: help
+        run: unpacked/*/bin/entaxis-systems --help
+      - name: smoke
+        run: tools/smoke dist/*-"$TARGET".tar.gz

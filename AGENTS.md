@@ -17,7 +17,8 @@ release the tooling. So core is just the language tooling").
   placeholders where a version would go stale. Its table of archives and its install steps are
   those of `archive/README.md`: a change to one is made to both. Each target a release publishes
   is a row of both tables; a new target adds its row to both in the change that adds it to the
-  release (the Intel Mac archive, `x86_64-apple-darwin`, the owner's decision D2 A of 2026-12-12).
+  release (the Intel Mac archive, `x86_64-apple-darwin`, the owner's decision D2 A of 2026-12-12;
+  the arm64 Linux archive, `aarch64-unknown-linux-gnu`, lane L19 of 2026-12-13).
 - `embedded/`: the published schemas the validators check written artifacts against (core
   `src/validators.rs`): the JSON Schema metaschemas (draft-07, 2019-09, 2020-12), the OpenAPI
   schemas (3.0, 3.1), the AsyncAPI schemas (2.6.0, 3.0.0) and the Kubernetes 1.31 subset, fetched
@@ -39,13 +40,17 @@ release the tooling. So core is just the language tooling").
 - `tools/check-binaries`: the static checks of a macOS binary (a Mach-O executable of the
   target's processor, arm64 or x86_64; a code signature; libSystem alone; no raw system call,
   `svc` on arm64, `syscall` or `sysenter` on x86_64; on x86_64 no import of a function with
-  32-bit inode numbers, whose `$INODE64` name is the one to call; no path under `$HOME`).
-  `tools/release/release --target aarch64-apple-darwin` and `--target x86_64-apple-darwin` run
-  it from `--release-repo`, and the `macos` workflow on each runner.
+  32-bit inode numbers, whose `$INODE64` name is the one to call; no path under `$HOME`), and of
+  a Linux binary (an ELF64 file of the target's machine, static; on aarch64 every system call
+  instruction `svc #0` and no instruction beyond ARMv8.0-A: no LSE atomic, CRC32,
+  cryptography-extension or SVE instruction). `tools/release/release --target
+  aarch64-apple-darwin`, `x86_64-apple-darwin` and `aarch64-unknown-linux-gnu` run it from
+  `--release-repo`, and the `macos` and `linux-arm64` workflows on each runner.
 - `tools/smoke`: an archive unpacked with no checkout beside it answers its version and help, a
-  package that uses the standard library, the catalog, and a schema. The `macos` workflow runs
-  it on the macOS archive; `tools/release/release` smokes the Linux archive with its own copy of
-  the same steps.
+  package that uses the standard library, the catalog, and a schema. The `macos` and
+  `linux-arm64` workflows run it on the macOS and the arm64 Linux archives;
+  `tools/release/release` smokes the Linux archives with its own copy of the same steps (the
+  arm64 one under `qemu-aarch64`, without the catalog's test).
 - `tools/zig-cc`, `tools/zig-ar`: the cargo cross-build of releases 0.3.0 and 0.4.0 only.
 - `.github/workflows/macos.yml`: on a published runtime release, on `workflow_dispatch` (a tag, the
   draft of a release by its tag, or `staging`) and on a pull request that changes it or
@@ -60,6 +65,13 @@ release the tooling. So core is just the language tooling").
   (with `codesign --verify`), `bin/entaxis-systems --help` and `tools/smoke`. A release without
   an archive of a target fails that target's job and names it. It builds nothing and holds no
   secret: the sources stay private, the archive is what the release publishes.
+- `.github/workflows/linux-arm64.yml`: on the same events as `macos.yml` (a pull request that
+  changes it or `tools/`), one job for the `aarch64-unknown-linux-gnu` archive on GitHub's
+  standard arm64 runner `ubuntu-24.04-arm` (free on a public repository; the labels
+  `ubuntu-22.04-arm` and `ubuntu-26.04-arm` exist too). It first requires `uname -s` Linux and
+  `uname -m` aarch64 and prints the page size, then checks the sha256, runs
+  `tools/check-binaries`, `bin/entaxis-systems --help` and `tools/smoke`. A release without that
+  archive fails the job and names it. It builds nothing and holds no secret.
 - `Taskfile.yml`: in use from 0.5.0 on are `task bot` and `task publish-dev-tools` alone. Every
   other task is the path of releases 0.4.0 and earlier (§ Releases 0.4.0 and earlier); none of
   them builds a release of the Zig port. The file's variables read the checkouts beside this one
@@ -78,12 +90,14 @@ From 0.5.0 a release is the Zig port's: built in entaxis-realize by `tools/relea
 build makes both binaries and sees entaxis-core as `deps/zigcore`) and published from this
 repository by the bot. Tag: `v<version>+zigcore.<sha>.zigrealize.<sha>.systems.<sha>`, each sha
 the first 8 hex digits of the entaxis-core, entaxis-realize and systems commit. Releases 0.5.0
-to 0.6.2 were made in these steps with two archives; the next release has three, the Intel Mac
-archive `x86_64-apple-darwin` added (the owner's decision D2 A, 2026-12-12).
+to 0.6.2 were made in these steps with two archives, 0.6.3 with three (the Intel Mac archive
+`x86_64-apple-darwin` added, the owner's decision D2 A, 2026-12-12); the next release has four,
+the arm64 Linux archive `aarch64-unknown-linux-gnu` added (lane L19, 2026-12-13).
 
 1. The archives. In an entaxis-realize tree of the release commit whose `deps/zigcore` links to
    an entaxis-core tree of its commit, once per target (`x86_64-unknown-linux-gnu`,
-   `aarch64-apple-darwin`, `x86_64-apple-darwin`), into the same `<dir>`:
+   `aarch64-unknown-linux-gnu`, `aarch64-apple-darwin`, `x86_64-apple-darwin`), into the same
+   `<dir>`:
 
    ```
    tools/release/release --version <version> --target <target> --out <dir> \
@@ -93,25 +107,31 @@ archive `x86_64-apple-darwin` added (the owner's decision D2 A, 2026-12-12).
      --release-repo <this checkout> --release-commit <this repository's main>
    ```
 
-   It builds both binaries with zig 0.16.0 through slot and checks them (Linux: static, each
-   `--version` names the version and both commits, `features` the reference; macOS: statically,
-   with `tools/check-binaries` of `--release-repo`, and no raw system call; x86_64 macOS also no
+   It builds both binaries with zig 0.16.0 through slot and checks them (Linux: an ELF64 file of
+   the target's machine, static, each `--version` names the version and both commits, `features`
+   the reference; arm64 Linux also `tools/check-binaries`, and its runs under `qemu-aarch64`,
+   which a release of that target on an x86-64 host needs; macOS: statically, with
+   `tools/check-binaries` of `--release-repo`, and no raw system call; x86_64 macOS also no
    32-bit-inode function). It lays out the archive below, scans every file
    for a path under the home directory, a `~/` directory and each line of the names list (kept
    outside every repository; a release refuses to go without it), packs
    `entaxis-<version>-<target>.tar.gz` (every entry `0/0`) with its `.sha256`, smokes the Linux
-   archive unpacked with no checkout beside it, and prints the tag, a line per archive of the
-   three in `<dir>` (present with its tag, or missing) and the publication commands.
+   archives unpacked with no checkout beside them (the arm64 one under `qemu-aarch64`, without the
+   catalog's test), and prints the tag, a line per archive of the four in `<dir>`
+   (present with its tag, or missing) and the publication commands.
    It publishes nothing. Give `--readme` and `--systems`: their defaults are this checkout's
    `README.md` and an old catalog commit.
-2. The macOS smoke. A macOS binary does not run on Linux: the bot creates the release's own
-   draft, named by its tag and holding the three archives with their `.sha256`, and dispatches
-   the `macos` workflow on it (`gh workflow run macos.yml -R entaxis/entaxis -f release=<tag>`):
-   both jobs pass before step 4, `aarch64-apple-darwin` on `macos-15` and `x86_64-apple-darwin`
-   on `macos-15-intel`. The draft was `staging` up to 0.6.1 (the workflow refuses two archives of
+2. The native smoke. A macOS binary does not run on Linux, and an arm64 Linux binary runs here
+   only under an emulator: the bot creates the release's own draft, named by its tag and holding
+   the four archives with their `.sha256`, and dispatches the `macos` and the `linux-arm64`
+   workflows on it (`gh workflow run macos.yml -R entaxis/entaxis -f release=<tag>`, then the
+   same with `linux-arm64.yml`): the three jobs pass before step 4, `aarch64-apple-darwin` on
+   `macos-15`, `x86_64-apple-darwin` on `macos-15-intel` and `aarch64-unknown-linux-gnu` on
+   `ubuntu-24.04-arm`. The draft was `staging` up to 0.6.1 (the workflow refuses two archives of
    one target, so the one there before is deleted first) and the release's own draft from 0.6.2
-   on. A pull request that changes the workflow or `tools/` runs it on `staging`, which then
-   holds one archive of each macOS target.
+   on. A pull request that changes `tools/` runs both workflows on `staging` (one that changes a
+   workflow, that workflow), which then holds one archive of each macOS target and one arm64
+   Linux archive.
 3. The announcement. `notes/<version>.md` holds the `sha256` lines of step 1, so it is written
    after the archives and committed by the bot as the only change of the release commit, on the
    commit `--release-commit` named. Every archive's `release.json` `release` thus names the
@@ -123,10 +143,11 @@ archive `x86_64-apple-darwin` added (the owner's decision D2 A, 2026-12-12).
    --title 'entaxis <version>' --notes-file notes/<version>.md --target <release commit>
    --verify-tag`, or the draft of step 2 published with `draft=false`, `make_latest=true`). The
    archives, each followed by its `.sha256`: `x86_64-unknown-linux-gnu`,
-   `aarch64-apple-darwin`, `x86_64-apple-darwin`. A release goes with the three or not at all:
-   not while an archive is missing, a `release.json` names another tag or other commits than the
-   others, a `.sha256` does not verify, or a job of step 2 is not green. The `macos` workflow
-   then smokes both published macOS archives.
+   `aarch64-unknown-linux-gnu`, `aarch64-apple-darwin`, `x86_64-apple-darwin`. A release goes
+   with the four or not at all: not while an archive is missing, a `release.json` names another
+   tag or other commits than the others, a `.sha256` does not verify, or a job of step 2 is not
+   green. The `macos` and `linux-arm64` workflows then smoke the published macOS and arm64 Linux
+   archives.
 
 The archive:
 
