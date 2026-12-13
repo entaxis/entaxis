@@ -47,9 +47,10 @@ release the tooling. So core is just the language tooling").
   it on the macOS archive; `tools/release/release` smokes the Linux archive with its own copy of
   the same steps.
 - `tools/zig-cc`, `tools/zig-ar`: the cargo cross-build of releases 0.3.0 and 0.4.0 only.
-- `.github/workflows/macos.yml`: on a published release, on `workflow_dispatch` (a tag, the
+- `.github/workflows/macos.yml`: on a published runtime release, on `workflow_dispatch` (a tag, the
   draft of a release by its tag, or `staging`) and on a pull request that changes it or
   `tools/`: two jobs, one per macOS archive of the release, neither stopping the other.
+  The single cross-platform developer tools archive has its own smoke test before publication.
   `aarch64-apple-darwin` runs on a `macos-15` runner (arm64; `macos-14` is retired),
   `x86_64-apple-darwin` on a `macos-15-intel` runner (x86-64; GitHub deprecates its macOS 15
   images from 2027-08-02 and retires them 2027-11-29, both jobs then move to `macos-26` and
