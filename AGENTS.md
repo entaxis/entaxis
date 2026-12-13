@@ -148,6 +148,11 @@ the arm64 Linux archive `aarch64-unknown-linux-gnu` added (lane L19, 2026-12-13)
    tag or other commits than the others, a `.sha256` does not verify, or a job of step 2 is not
    green. The `macos` and `linux-arm64` workflows then smoke the published macOS and arm64 Linux
    archives.
+5. After publication, follow the tutorial repository's release steps. Pin
+   the published tag and Linux x86-64 checksum, record both container
+   sessions, rebuild the browser example and run `task check`. Verify
+   the published pages. Document the compatible editor pair separately
+   when the latest developer tools require an earlier runtime.
 
 The archive:
 
@@ -157,6 +162,9 @@ systems/             specs/ and docs/gaps.yaml of the systems commit, entaxis.li
 ui/                  page/ (the live page), ui-kit/ (its web assets) of the ui commit
 entaxis/embedded/    the 24 published schemas, from entaxis-realize's data/validate/ (the binaries embed them)
 docs/reference/      entaxis-core's docs/reference/ of the commit built: the end-user reference
+docs/format.md       the numbered reference chapters in order
+docs/gaps.yaml       the runtime gap log, with entries under docs/gaps/
+lib/entaxis_systems.wasm  the browser interpreter
 README.md            archive/README.md of this repository (--readme)
 LICENSE              --license
 THIRD-PARTY-NOTICES  every third-party part of the binaries, with its licence text

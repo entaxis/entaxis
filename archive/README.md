@@ -99,6 +99,9 @@ systems/               the standard library and the catalog: specs/ (its zones),
 ui/                    page/ (the live page of entaxis-systems serve) and ui-kit/ (its web assets)
 entaxis/embedded/      the published schemas entaxis-realize validate checks against (the binaries embed them too)
 docs/reference/        the reference of the language and of its commands, in Markdown
+docs/format.md         the complete text printed by entaxis-systems format show
+docs/gaps.yaml         the runtime gap log, with individual entries under docs/gaps/
+lib/entaxis_systems.wasm  the interpreter used by generated browser pages
 LICENSE                the licence of the binaries' own code, Apache-2.0
 THIRD-PARTY-NOTICES    the third-party parts of the binaries, each with its licence text
 release.json           the version, the target, the tag and the commits the archive is built from

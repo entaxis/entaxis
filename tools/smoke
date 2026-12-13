@@ -14,6 +14,7 @@ bin=$t/$name/bin
 unset ENTAXIS_STDLIB ENTAXIS_RELEASE_DIR
 
 "$bin/entaxis-systems" --version
+"$bin/entaxis-realize" --version
 "$bin/entaxis-systems" --help > "$t/help.out"
 head -n 3 "$t/help.out"
 
@@ -21,6 +22,20 @@ mkdir -p "$t/w"
 printf '/// s\npackage smoke;\nlayer domain;\nuse computer-science;\n' > "$t/w/smoke.spec"
 (cd "$t/w" && "$bin/entaxis-systems" check) > "$t/c1.out" 2>&1 || true
 grep "problem(s)" "$t/c1.out" && grep -q ", 0 problem(s)" "$t/c1.out" || { tail -n 20 "$t/c1.out"; exit 1; }
+
+# Explicit world roots still load the library installed beside the binaries.
+(cd "$t/w" && "$bin/entaxis-systems" -w smoke.spec check) > "$t/explicit.out" 2>&1 || { tail -n 20 "$t/explicit.out"; exit 1; }
+grep ", 0 problem(s)" "$t/explicit.out"
+test -s "$t/$name/lib/entaxis_systems.wasm"
+mkdir "$t/empty"
+(
+    cd "$t/empty"
+    "$bin/entaxis-systems" format show > "$t/format.md"
+    cmp "$t/format.md" "$t/$name/docs/format.md"
+    for log in docs/gaps.yaml systems/docs/gaps.yaml; do
+        "$bin/entaxis-systems" gaps --file "$t/$name/$log" check
+    done
+)
 
 (cd "$t/$name/systems" && ../bin/entaxis-systems -w specs/pillars -w specs/std -w specs/domains -w specs/examples -w specs/vendors -w specs/brands check) > "$t/c2.out" 2>&1 || true
 grep "problem(s)" "$t/c2.out" && grep -q ", 0 problem(s)" "$t/c2.out" || { tail -n 20 "$t/c2.out"; exit 1; }
