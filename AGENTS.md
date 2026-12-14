@@ -260,6 +260,21 @@ publishes it:
   `v<version>+zigcore.<sha>.zigrealize.<sha>.systems.<sha>` (0.5.0 on); the developer tools'
   own tag keeps `core.<sha>`, the zigcore commit from 0.5.0 on.
 
+## An Entaxis UI release
+
+The UI repository owns the library, Studio, the command and its checks. This repository
+publishes four binary add-ons for the same Linux and macOS targets as the runtime.
+Keep the UI tag separate from the language version. Use
+`ui-v<ui-version>+entaxis.<runtime-version>` and leave the runtime as the latest release.
+Commit `notes/ui-<ui-version>.md` with the exact archive digests. The UI archive is extracted
+at the root of its matching runtime. Its metadata lives in `entaxis-ui/release.json`.
+
+The `Entaxis UI` workflow takes the draft tag as input and runs again on publication.
+Only the download job needs access to drafts. Each native job verifies its add-on, the
+matching runtime digest and the installed command with a new JSX project. The macOS jobs
+also verify the ad hoc signature and refuse translation. Publish after all four jobs pass.
+The language workflows select only runtime tags on release events.
+
 ## Rules
 
 - No credential, no personal name, no source of the language in this repository: it is public.

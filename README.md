@@ -47,6 +47,14 @@ an archive downloaded in a browser is quarantined, and `xattr -dr com.apple.quar
 entaxis-<version>-<target>` clears that once. [`archive/README.md`](archive/README.md#install)
 explains each step.
 
+## Entaxis UI
+
+[Entaxis UI](https://entaxis.github.io/entaxis-ui/) builds pages from typed JSX.
+UI Studio runs scenarios and compares components at different screen sizes.
+Install the runtime version named by the UI release. Extract the UI add-on for the same
+target into that runtime directory. The [installation guide](https://github.com/entaxis/entaxis-ui#build-a-page)
+includes the download, checksum and first build.
+
 ## Developer tools
 
 The language server, the scenario debugger, the MCP server for agents, the Claude Code plugin,
