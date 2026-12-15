@@ -97,11 +97,11 @@ jobs:
           grep -Fq 'Hello, world.' build/site/index.html
           cmp hello.html build/site/index.html
       - uses: actions/setup-node@v6
-        if: startsWith(github.event.release.tag_name || inputs.release, 'ui-v0.4.')
+        if: startsWith(github.event.release.tag_name || inputs.release, 'ui-v0.4.') || startsWith(github.event.release.tag_name || inputs.release, 'ui-v0.5.')
         with:
           node-version: 22
       - name: Replay a keyboard interaction with the installed browser driver
-        if: startsWith(github.event.release.tag_name || inputs.release, 'ui-v0.4.')
+        if: startsWith(github.event.release.tag_name || inputs.release, 'ui-v0.4.') || startsWith(github.event.release.tag_name || inputs.release, 'ui-v0.5.')
         run: |
           set -euo pipefail
           export ENTAXIS_HOME="$PWD" PATH="$PWD/bin:$PATH"
@@ -112,3 +112,16 @@ jobs:
           printf '%s\n' '<!doctype html><html lang="en"><title>Books</title><body><main><details><summary style="padding:16px">Books</summary><p>One</p></details></main></body></html>' > sample/index.html
           entaxis-ui-browser auto sample review
           jq -e '.passed and .totals.exploration.checked == 4 and .totals.exploration.failed == 0' review/build/static-review.json
+      - name: Verify the installed Studio job and a fresh service after restart
+        if: startsWith(github.event.release.tag_name || inputs.release, 'ui-v0.5.')
+        run: |
+          set -euo pipefail
+          export ENTAXIS_HOME="$PWD" PATH="$PWD/bin:$PATH"
+          mkdir shelf
+          cp entaxis-ui/browser/runner/inline/entaxis-ui-inline.spec shelf/
+          cd shelf
+          printf '%s\n' '{"flow":"entaxis-ui-inline/Review","journey":"run","stateful":{"fixture":"shelf"}}' > entaxis.ui.json
+          printf '{}\n' | entaxis-ui-browser studio inspect | jq -e '.status == "idle" and (.revision | length) == 64'
+          entaxis-ui-browser verify '{"stateful":true,"colorScheme":"light"}' > ../served.json
+          jq -e '.passed and .restarted and .readback and .refused == 2 and .accepted == 1
+            and .coverage.complete and .coverage.verified == 1 and (.samples | length) == 4' ../served.json
