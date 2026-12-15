@@ -11,117 +11,134 @@ on:
         required: true
 
 permissions: {}
+defaults:
+  run:
+    shell: bash --noprofile --norc -euo pipefail {0}
 
 jobs:
   fetch:
-    if: startsWith(github.event.release.tag_name || inputs.release, 'ui-v')
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.event.release.tag_name, 'ui-v')
     runs-on: ubuntu-24.04
-    permissions:
-      contents: write
+    permissions: {contents: write}
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
     steps:
+      - uses: actions/checkout@v5
+        with:
+          path: policy
+          persist-credentials: false
+      - name: Check release policy, fixtures and handwritten code
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUNTIME: v0.7.3+zigcore.deb06b0c.zigrealize.31137c16.systems.52ace167
+          SHA256: 415402c8af64b255f90133d4f9da12ea89a2ff98bfd09da57d041a28a594e96b
+        run: |
+          root=entaxis-0.7.3-x86_64-unknown-linux-gnu
+          gh release download "$RUNTIME" -R "$GITHUB_REPOSITORY" -p "$root.tar.gz"
+          echo "$SHA256  $root.tar.gz" | sha256sum --check
+          tar -xzf "$root.tar.gz"
+          "$root/bin/entaxis-systems" --no-stdlib -w policy -w "$root/systems/specs" --closure ui-source test --except "$root" --full
+          "$root/bin/entaxis-systems" --no-stdlib -w policy -w "$root/systems/specs" --closure ui-source query -e @ui-source/kpi --lines
+          echo "$PWD/$root/bin" >> "$GITHUB_PATH"
       - name: Fetch the four add-ons without running their contents
+        id: plan
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.event.release.tag_name || inputs.release }}
         run: |
-          set -euo pipefail
           mkdir bundles
-          gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" |
-            jq -r --arg tag "$TAG" '.[] | select(.tag_name == $tag) | .assets[]
-              | select(.name | test("^entaxis-ui-[0-9.]+-(aarch64|x86_64)-(apple-darwin|unknown-linux-gnu)\\.tar\\.gz(\\.sha256)?$"))
-              | [.id, .name] | @tsv' > assets
-          test "$(wc -l < assets)" -eq 8
-          while read -r id name; do
-            gh api -H 'Accept: application/octet-stream' "repos/$GITHUB_REPOSITORY/releases/assets/$id" > "bundles/$name"
+          api="repos/$GITHUB_REPOSITORY/releases"
+          gh api --paginate --slurp "$api?per_page=100" > pages.json
+          entaxis-systems --no-stdlib -w policy/ui-release.spec query -e @ui-release/downloads --lines --set "tag=$TAG" --in pages=pages.json > assets
+          manifests=()
+          while read -r blob sum file key; do
+            gh api -H 'Accept: application/octet-stream' "$api/assets/$blob" > "bundles/$file"
+            gh api -H 'Accept: application/octet-stream' "$api/assets/$sum" > "bundles/$file.sha256"
+            (cd bundles && sha256sum "$file" | cmp - "$file.sha256")
+            tar -xOzf "bundles/$file" entaxis-ui/release.json > "$key.json"
+            manifests+=(--in "$key=$key.json")
           done < assets
+          matrix=$(entaxis-systems --no-stdlib -w policy/ui-release.spec query -e @ui-release/matrix --lines --set "tag=$TAG" "${manifests[@]}")
+          printf 'matrix=%s\n' "$matrix" >> "$GITHUB_OUTPUT"
+          cp policy/ui-release.spec policy/ui-native.spec policy/ui-fixtures.spec bundles/
       - uses: actions/upload-artifact@v5
-        with:
-          name: ui-installers
-          path: bundles/
-          retention-days: 1
+        with: {name: ui-installers, path: bundles/, retention-days: 1}
 
   check:
     needs: fetch
-    permissions:
-      contents: read
+    name: check (${{ matrix.runner }}, ${{ matrix.target }}, ${{ matrix.cpu }})
+    permissions: {contents: read}
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - {runner: ubuntu-24.04, target: x86_64-unknown-linux-gnu, cpu: x86_64}
-          - {runner: ubuntu-24.04-arm, target: aarch64-unknown-linux-gnu, cpu: aarch64}
-          - {runner: macos-15, target: aarch64-apple-darwin, cpu: arm64}
-          - {runner: macos-15-intel, target: x86_64-apple-darwin, cpu: x86_64}
+      matrix: ${{ fromJSON(needs.fetch.outputs.matrix) }}
     runs-on: ${{ matrix.runner }}
-    env:
-      TARGET: ${{ matrix.target }}
     steps:
       - uses: actions/download-artifact@v5
-        with:
-          name: ui-installers
+        with: {name: ui-installers}
       - name: Verify the native archive and select its Entaxis release
         env:
-          CPU: ${{ matrix.cpu }}
-          TAG: ${{ github.event.release.tag_name || inputs.release }}
+          ARCHIVE: ${{ matrix.archive }}
         run: |
-          set -euo pipefail
-          test "$(uname -m)" = "$CPU"
-          if [ "$(uname -s)" = Darwin ]; then
-            test "$(sysctl -in sysctl.proc_translated || true)" != 1
-          fi
-          shasum -a 256 -c "entaxis-ui-"*-"$TARGET".tar.gz.sha256
-          tar -xzf "entaxis-ui-"*-"$TARGET".tar.gz
-          jq -e --arg cpu "$TARGET" --arg tag "$TAG" '.target == $cpu and .tag == $tag' entaxis-ui/release.json
-          if [ "$(uname -s)" = Darwin ]; then
-            codesign --verify --strict bin/entaxis-ui
-          fi
+          shasum -a 256 "$ARCHIVE" | cmp - "$ARCHIVE.sha256"
+          tar -xzf "$ARCHIVE"
+          uname -sm > host.txt
+      - if: matrix.codesign
+        run: |
+          codesign --verify --strict bin/entaxis-ui
+          sysctl -in sysctl.proc_translated >> host.txt
       - name: Install the matching runtime
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ matrix.tag }}
+          RUNTIME: ${{ matrix.runtime }}
+          DIGEST: ${{ matrix.digest }}
+          TARGET: ${{ matrix.target }}
         run: |
-          set -euo pipefail
-          meta=entaxis-ui/release.json
-          runtime="entaxis-$(jq -r .entaxis "$meta")-$TARGET.tar.gz"
-          gh release download "$(jq -r .runtime_tag "$meta")" --repo "$GITHUB_REPOSITORY" --pattern "$runtime"
-          echo "$(jq -r .runtime_sha256 "$meta")  $runtime" | shasum -a 256 -c -
-          tar -xzf "$runtime" --strip-components=1
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "$RUNTIME"
+          echo "$DIGEST  $RUNTIME" | shasum -a 256 -c -
+          tar -xzf "$RUNTIME" --strip-components=1
+          bin/entaxis-systems --no-stdlib -w ui-release.spec query -e @ui-release/host --raw --set "target=$TARGET" --in readings=host.txt
+          echo "ENTAXIS_HOME=$PWD" >> "$GITHUB_ENV"
+          echo "$PWD/bin" >> "$GITHUB_PATH"
       - name: Create, build, test and render a JSX project
         run: |
-          set -euo pipefail
-          export ENTAXIS_HOME="$PWD" PATH="$PWD/bin:$PATH"
           entaxis-systems --version
           entaxis-ui init hello
           entaxis-ui build hello
           entaxis-ui test hello
           entaxis-ui render hello > hello.html
-          grep -Fq 'Hello, world.' build/site/index.html
           cmp hello.html build/site/index.html
+          entaxis-systems --no-stdlib -w ui-native.spec query -e @ui-native/starter --raw \
+            --in built=build/site/index.html --in rendered=hello.html
       - uses: actions/setup-node@v6
-        if: startsWith(github.event.release.tag_name || inputs.release, 'ui-v0.4.') || startsWith(github.event.release.tag_name || inputs.release, 'ui-v0.5.')
-        with:
-          node-version: 22
+        if: matrix.checks.keyboard
+        with: {node-version: 22}
       - name: Replay a keyboard interaction with the installed browser driver
-        if: startsWith(github.event.release.tag_name || inputs.release, 'ui-v0.4.') || startsWith(github.event.release.tag_name || inputs.release, 'ui-v0.5.')
+        if: matrix.checks.keyboard
         run: |
-          set -euo pipefail
-          export ENTAXIS_HOME="$PWD" PATH="$PWD/bin:$PATH"
           tools="$PWD/entaxis-ui/browser"
           npm install --prefix "$tools" --no-save --ignore-scripts --no-audit --no-fund playwright@1.65.0
           "$tools/node_modules/.bin/playwright" install chromium-headless-shell
-          mkdir sample
-          printf '%s\n' '<!doctype html><html lang="en"><title>Books</title><body><main><details><summary style="padding:16px">Books</summary><p>One</p></details></main></body></html>' > sample/index.html
-          entaxis-ui-browser auto sample review
-          jq -e '.passed and .totals.exploration.checked == 4 and .totals.exploration.failed == 0' review/build/static-review.json
+          entaxis-realize --no-stdlib -w ui-native.spec -w ui-fixtures.spec -w "$ENTAXIS_HOME/systems/specs" --closure ui-fixtures \
+            simulate --system ui-fixtures/Examples --scenario publish --field files --as tree --no-mark --out cases
+          "$ENTAXIS_HOME/bin/entaxis-ui-browser" auto cases/sample review
+          entaxis-systems --no-stdlib -w ui-native.spec query -e @ui-native/keyboard --in review=review/build/static-review.json
       - name: Verify the installed Studio job and a fresh service after restart
-        if: startsWith(github.event.release.tag_name || inputs.release, 'ui-v0.5.')
+        if: matrix.checks.shelf
+        working-directory: cases/shelf
         run: |
-          set -euo pipefail
-          export ENTAXIS_HOME="$PWD" PATH="$PWD/bin:$PATH"
-          mkdir shelf
-          cp entaxis-ui/browser/runner/inline/entaxis-ui-inline.spec shelf/
-          cd shelf
-          printf '%s\n' '{"flow":"entaxis-ui-inline/Review","journey":"run","stateful":{"fixture":"shelf"}}' > entaxis.ui.json
-          printf '{}\n' | entaxis-ui-browser studio inspect | jq -e '.status == "idle" and (.revision | length) == 64'
-          entaxis-ui-browser verify '{"stateful":true,"colorScheme":"light"}' > ../served.json
-          jq -e '.passed and .restarted and .readback and .refused == 2 and .accepted == 1
-            and .coverage.complete and .coverage.verified == 1 and (.samples | length) == 4' ../served.json
+          cp "$ENTAXIS_HOME/entaxis-ui/browser/runner/inline/entaxis-ui-inline.spec" .
+          entaxis-ui-browser studio inspect < ../inspect.json > ../job.json
+          entaxis-systems --no-stdlib -w "$ENTAXIS_HOME/ui-native.spec" query -e @ui-native/idle --in job=../job.json
+          entaxis-ui-browser verify "$(<../verify.json)" > ../served.json
+          entaxis-systems --no-stdlib -w "$ENTAXIS_HOME/ui-native.spec" query -e @ui-native/shelf --in receipt=../served.json
+      - name: Run and replay every installed Books walk at four widths
+        if: matrix.checks.books
+        working-directory: cases
+        run: |
+          cp -R "$ENTAXIS_HOME/entaxis-ui/examples/books" books
+          cd books
+          entaxis-ui-browser verify "$(<../verify.json)" > ../books-run.json
+          replay=$(entaxis-systems --no-stdlib -w "$ENTAXIS_HOME/ui-native.spec" query -e @ui-native/replay --lines --in run=../books-run.json)
+          entaxis-ui-browser verify "$replay" > ../books-replay.json
+          entaxis-systems --no-stdlib -w "$ENTAXIS_HOME/ui-native.spec" query -e @ui-native/books --in run=../books-run.json --in replay=../books-replay.json
