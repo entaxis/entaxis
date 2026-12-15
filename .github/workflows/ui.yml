@@ -139,6 +139,8 @@ jobs:
           cp -R "$ENTAXIS_HOME/entaxis-ui/examples/books" books
           cd books
           entaxis-ui-browser verify "$(<../verify.json)" > ../books-run.json
+          entaxis-systems --no-stdlib -w "$ENTAXIS_HOME/ui-native.spec" query -e @ui-native/summary --lines --in receipt=../books-run.json
           replay=$(entaxis-systems --no-stdlib -w "$ENTAXIS_HOME/ui-native.spec" query -e @ui-native/replay --lines --in run=../books-run.json)
           entaxis-ui-browser verify "$replay" > ../books-replay.json
+          entaxis-systems --no-stdlib -w "$ENTAXIS_HOME/ui-native.spec" query -e @ui-native/summary --lines --in receipt=../books-replay.json
           entaxis-systems --no-stdlib -w "$ENTAXIS_HOME/ui-native.spec" query -e @ui-native/books --in run=../books-run.json --in replay=../books-replay.json

@@ -219,3 +219,28 @@ query books {
         && inputs.run.walkTrace == inputs.replay.walkTrace
         && inputs.run.samples == inputs.replay.samples
 }
+
+/// Report the failing Books states without publishing paths or keyboard traces.
+query summary {
+    package ui-native
+    | answer {
+        let receipt = inputs.receipt;
+        {
+            passed: receipt.passed,
+            states: receipt.states,
+            pending: receipt.pending,
+            failures: map(
+                receipt.failures,
+                |f| {reason: f.reason, component: f.component, line: f.line},
+            ),
+            samples: map(
+                filter(receipt.samples, |sample| sample.failed > 0),
+                |sample| {
+                    width: sample.width,
+                    failed: sample.failed,
+                    states: pluck(filter(default(sample.states, []), |s| s.passed == false), "state"),
+                },
+            ),
+        }
+    }
+}
