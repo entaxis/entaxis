@@ -61,8 +61,8 @@ The add-on installs the command and optional browser driver in `bin`. The driver
 ## SHA-256
 
 ```text
-ef6f207b8ebe22ee407079a663c3c443b26b248af291531b2438057b62a27011  entaxis-ui-0.5.0-aarch64-apple-darwin.tar.gz
-493952de94b10dccdd1097265ab83758057ec71ae2b512d92478eea168bbe1a5  entaxis-ui-0.5.0-aarch64-unknown-linux-gnu.tar.gz
-cc340fc23c71e99f1bf507b362d318cc9250e3ed5c3316d00c72590e3b27220a  entaxis-ui-0.5.0-x86_64-apple-darwin.tar.gz
-7ec4803aa859531c09f327ce0f5210ee5ec8a3857eafb1dcca8876de8fb85aad  entaxis-ui-0.5.0-x86_64-unknown-linux-gnu.tar.gz
+5cba22c2d1e1d67cc96436294fdb1dcc7684c60a14b5bdaf4785c326eceab1fa  entaxis-ui-0.5.0-aarch64-apple-darwin.tar.gz
+d55e7a8e2c9764cf151fa6dabe3a9325277e99fc3c90a6ae141661d101efb932  entaxis-ui-0.5.0-aarch64-unknown-linux-gnu.tar.gz
+60484ddbb7194fe4fc9d334f644b742e872975279c4bdca0bce707b419954964  entaxis-ui-0.5.0-x86_64-apple-darwin.tar.gz
+71ff8e849290569b24a7a4142ed2ebb93fc76923827bd8cd73119ee4ad675b4f  entaxis-ui-0.5.0-x86_64-unknown-linux-gnu.tar.gz
 ```
