@@ -96,3 +96,19 @@ jobs:
           entaxis-ui render hello > hello.html
           grep -Fq 'Hello, world.' build/site/index.html
           cmp hello.html build/site/index.html
+      - uses: actions/setup-node@v6
+        if: startsWith(github.event.release.tag_name || inputs.release, 'ui-v0.4.')
+        with:
+          node-version: 22
+      - name: Replay a keyboard interaction with the installed browser driver
+        if: startsWith(github.event.release.tag_name || inputs.release, 'ui-v0.4.')
+        run: |
+          set -euo pipefail
+          export ENTAXIS_HOME="$PWD" PATH="$PWD/bin:$PATH"
+          tools="$PWD/entaxis-ui/browser"
+          npm install --prefix "$tools" --no-save --ignore-scripts --no-audit --no-fund playwright@1.65.0
+          "$tools/node_modules/.bin/playwright" install chromium-headless-shell
+          mkdir sample
+          printf '%s\n' '<!doctype html><html lang="en"><title>Books</title><body><main><details><summary style="padding:16px">Books</summary><p>One</p></details></main></body></html>' > sample/index.html
+          entaxis-ui-browser auto sample review
+          jq -e '.passed and .totals.exploration.checked == 4 and .totals.exploration.failed == 0' review/build/static-review.json
