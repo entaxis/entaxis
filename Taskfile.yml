@@ -4,37 +4,43 @@ vars:
   CORE: '{{.ENTAXIS_CORE | default (print .TASKFILE_DIR "/../core")}}'
   SYSTEMS: '{{.ENTAXIS_SYSTEMS | default (print .TASKFILE_DIR "/../systems")}}'
   UI: '{{.ENTAXIS_UI | default (print .TASKFILE_DIR "/../ui")}}'
-  VERSION:
-    sh: grep -m1 '^version' {{.CORE}}/Cargo.toml | cut -d'"' -f2
-  HOST_TARGET: x86_64-unknown-linux-gnu
-  TARGET: x86_64-unknown-linux-gnu
-  APPLE_TARGET: aarch64-apple-darwin
-  ZIG_VERSION: 0.16.0
-  MACOS_MIN: '13.0'
-  CORE_SHA:
-    sh: git -C {{.CORE}} rev-parse HEAD
-  SYSTEMS_SHA:
-    sh: git -C {{.SYSTEMS}} rev-parse HEAD
-  UI_SHA:
-    sh: git -C {{.UI}} rev-parse HEAD
-  RELEASE_SHA:
-    sh: git -C {{.TASKFILE_DIR}} rev-parse HEAD
-  TAG: 'v{{.VERSION}}+core.{{trunc 8 .CORE_SHA}}.systems.{{trunc 8 .SYSTEMS_SHA}}'
-  NAME: 'entaxis-{{.VERSION}}-{{.TARGET}}'
   DIST: '{{.TASKFILE_DIR}}/dist'
-  ROOT: '{{.DIST}}/{{.NAME}}'
-  BIN: '{{.CORE}}/target/{{if ne .TARGET .HOST_TARGET}}{{.TARGET}}/{{end}}release'
-  HOST_NAME: 'entaxis-{{.VERSION}}-{{.HOST_TARGET}}'
-  APPLE_NAME: 'entaxis-{{.VERSION}}-{{.APPLE_TARGET}}'
-  NOTES: '{{.TASKFILE_DIR}}/notes/{{.VERSION}}.md'
 
 tasks:
   committed:
+    # Only the historical distribution tasks read runtime metadata.
+    # Bot verification and standalone releases need this repository alone.
+    vars: &runtime
+      VERSION:
+        sh: grep -m1 '^version' {{.CORE}}/Cargo.toml | cut -d'"' -f2
+      HOST_TARGET: x86_64-unknown-linux-gnu
+      TARGET: x86_64-unknown-linux-gnu
+      APPLE_TARGET: aarch64-apple-darwin
+      ZIG_VERSION: 0.16.0
+      MACOS_MIN: '13.0'
+      CORE_SHA:
+        sh: git -C {{.CORE}} rev-parse HEAD
+      SYSTEMS_SHA:
+        sh: git -C {{.SYSTEMS}} rev-parse HEAD
+      UI_SHA:
+        sh: git -C {{.UI}} rev-parse HEAD
+      RELEASE_SHA:
+        sh: git -C {{.TASKFILE_DIR}} rev-parse HEAD
+      TAG: 'v{{.VERSION}}+core.{{trunc 8 .CORE_SHA}}.systems.{{trunc 8 .SYSTEMS_SHA}}'
+      NAME: 'entaxis-{{.VERSION}}-{{.TARGET}}'
+      ROOT: '{{.DIST}}/{{.NAME}}'
+      BIN: '{{.CORE}}/target/{{if ne .TARGET .HOST_TARGET}}{{.TARGET}}/{{end}}release'
+      HOST_NAME: 'entaxis-{{.VERSION}}-{{.HOST_TARGET}}'
+      APPLE_NAME: 'entaxis-{{.VERSION}}-{{.APPLE_TARGET}}'
+      NOTES: '{{.TASKFILE_DIR}}/notes/{{.VERSION}}.md'
+      ENV: '{{.TARGET | replace "-" "_"}}'
+      STUBS: '{{.BIN}}/zig-stubs'
     desc: "Releases 0.4.0 and earlier (the Rust core; AGENTS.md § Releases 0.4.0 and earlier): refuse a checkout with uncommitted changes: a release is built from commits only"
     cmds:
       - for d in {{.CORE}} {{.SYSTEMS}} {{.UI}} {{.TASKFILE_DIR}}; do test -z "$(git -C $d status --porcelain --untracked-files=no)" || { echo "$d has uncommitted changes"; exit 1; }; done
 
   binaries:
+    vars: *runtime
     desc: "Releases 0.4.0 and earlier (the Rust core; AGENTS.md § Releases 0.4.0 and earlier): entaxis-systems and entaxis-realize of the core commit for TARGET (default the Linux host; TARGET=aarch64-apple-darwin cross-builds with zig), as a release build: the commit stamped, no path of the build machine in them, checked by tools/check-binaries"
     deps: [committed]
     cmds:
@@ -42,15 +48,14 @@ tasks:
       - '{{.TASKFILE_DIR}}/tools/check-binaries {{.TARGET}} {{.BIN}}/entaxis-systems {{.BIN}}/entaxis-realize'
 
   binaries:host:
+    vars: *runtime
     internal: true
     cmds:
       - ENTAXIS_RELEASE_BUILD=1 RUSTFLAGS="--remap-path-prefix=$HOME=/build -Cllvm-args=-use-source-filename-for-promoted-locals" ENTAXIS_BUILD_COMMIT={{.CORE_SHA}} SLOT_GIT_HEAD={{.CORE_SHA}} SLOT_GIT_DIRTY=0 cargo build --release --locked --manifest-path {{.CORE}}/Cargo.toml -p entaxis-systems -p entaxis-realize
 
   binaries:apple:
     internal: true
-    vars:
-      ENV: '{{.TARGET | replace "-" "_"}}'
-      STUBS: '{{.BIN}}/zig-stubs'
+    vars: *runtime
     cmds:
       - 'test "$(zig version)" = {{.ZIG_VERSION}} || { echo "zig {{.ZIG_VERSION}} builds the {{.TARGET}} binaries; found $(zig version)"; exit 1; }'
       - mkdir -p {{.STUBS}} && rm -f {{.STUBS}}/libiconv.a && zig ar rc {{.STUBS}}/libiconv.a
@@ -65,6 +70,7 @@ tasks:
         cargo build --release --locked --manifest-path {{.CORE}}/Cargo.toml --target {{.TARGET}} -p entaxis-systems -p entaxis-realize
 
   check:
+    vars: *runtime
     desc: "Releases 0.4.0 and earlier (the Rust core; AGENTS.md § Releases 0.4.0 and earlier): the gate of a release: the catalog checks clean with the Linux binary of the core commit (built by binaries)"
     deps: [committed]
     cmds:
@@ -72,6 +78,7 @@ tasks:
       - cd {{.SYSTEMS}} && ENTAXIS_STDLIB={{.SYSTEMS}} {{.CORE}}/target/release/entaxis-systems -w specs/pillars -w specs/std -w specs/domains -w specs/examples -w specs/vendors -w specs/brands check
 
   build:
+    vars: *runtime
     desc: "Releases 0.4.0 and earlier (the Rust core; AGENTS.md § Releases 0.4.0 and earlier): dist/<name>/ and dist/<name>.tar.gz for TARGET: bin/ (entaxis-systems, entaxis-realize), systems/ (the packages), ui/ (page/, ui-kit/), entaxis/ (embedded/) and release.json, the commits it is built from; every entry of the archive belongs to 0/0, no user of the machine that packed it"
     deps: [check]
     cmds:
@@ -89,12 +96,14 @@ tasks:
       - cd {{.DIST}} && sha256sum {{.NAME}}.tar.gz > {{.NAME}}.tar.gz.sha256
 
   smoke:
+    vars: *runtime
     desc: "Releases 0.4.0 and earlier (the Rust core; AGENTS.md § Releases 0.4.0 and earlier): the packed Linux release, unpacked with no checkout beside it, answers (tools/smoke): its version and help, a package that uses the standard library, the catalog, and a schema. The macOS archive smokes on a macOS runner: task stage, then the macos workflow"
     deps: [build]
     cmds:
       - '{{.TASKFILE_DIR}}/tools/smoke {{.ROOT}}.tar.gz'
 
   apple:
+    vars: *runtime
     desc: "Releases 0.4.0 and earlier (the Rust core; AGENTS.md § Releases 0.4.0 and earlier): the aarch64-apple-darwin archive of the same commits: binaries cross-built with zig and checked statically, then packed (run after task binaries)"
     cmds:
       - '{{.TASK_EXE}} binaries TARGET={{.APPLE_TARGET}}'
@@ -112,6 +121,7 @@ tasks:
         test -z "$(git -C {{.TASKFILE_DIR}} log --format='%an%n%cn' | grep -v -x -F 'entaxis-bot[bot]' | head -1)" || { echo "a commit of this repository is not the bot's"; exit 1; }
 
   stage:
+    vars: *runtime
     desc: "Releases 0.4.0 and earlier (the Rust core; AGENTS.md § Releases 0.4.0 and earlier): upload dist/<name>.tar.gz of TARGET and its sha256 to the draft release staging (never public) and dispatch the macos workflow on it, as the bot (task bot; gh reads no account of the machine); the run's link is printed"
     env:
       GH_CONFIG_DIR: '{{.DIST}}/.gh'
@@ -125,6 +135,7 @@ tasks:
       - echo "the run{{":"}} gh run list -R entaxis/entaxis -w macos -L 1"
 
   publish:
+    vars: *runtime
     desc: "Releases 0.4.0 and earlier (the Rust core; AGENTS.md § Releases 0.4.0 and earlier): tag the release commit and publish the Linux and macOS archives of the version (dist/<name>.tar.gz with its sha256; task smoke and task apple first) as the GitHub release TAG of entaxis/entaxis with notes/<version>.md as its announcement, as the bot (task bot; gh reads no account of the machine, the push goes over https with the bot's askpass and no credential helper); the macos workflow then smokes the published macOS archive"
     deps: [smoke]
     env:
