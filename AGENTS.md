@@ -274,10 +274,12 @@ matching runtime digest and the installed command with a new JSX project. The ma
 also verify the ad hoc signature and refuse translation. Publish after all four jobs pass.
 The language workflows select only runtime tags on release events.
 
-## Rust CLI preview
+## Stable Rust CLI
 
-The preview uses a separate `spec-v` tag and is a prerelease. Keep the stable
-runtime as latest. The [archive guide](archive/spec/README.md) and its
+The Linux x86-64 Spec CLI has its own `spec-v` stable release line. Publish
+only after integration. The public binary supports check, model and sim
+with standard declarations. Keep the compiler, Host and sources private.
+Keep the final systems/1 release intact. The [archive guide](archive/spec/README.md) and its
 [example](archive/spec/seats.spec) travel together. The public inputs contain
 no compiler source. The tool lives in [tools/spec-release](tools/spec-release).
 

@@ -78,6 +78,11 @@ pub(super) fn version(bin: &Path, commit: &str) -> Result<()> {
 
 fn example(bin: &Path, dir: &Path) -> Result<()> {
     let run = |args: &[&str]| execute(Command::new(bin).env_clear().current_dir(dir).args(args));
+    let help = String::from_utf8(run(&["--help"])?)?;
+    require(
+        help.contains("Entaxis Spec") && !help.to_ascii_lowercase().contains("preview"),
+        "expected the stable CLI",
+    )?;
     let checked: Value =
         serde_json::from_slice(&run(&["check", "--json", "examples/seats.spec"])?)?;
     require(
@@ -97,7 +102,19 @@ fn example(bin: &Path, dir: &Path) -> Result<()> {
     ])?)?;
     check_trace(&trace)?;
     for arg in [
-        "build", "install", "run", "deploy", "read", "write", "test", "bench",
+        "build",
+        "install",
+        "run",
+        "deploy",
+        "read",
+        "write",
+        "test",
+        "bench",
+        "measure",
+        "upgrade",
+        "create",
+        "conformance",
+        "observe",
     ] {
         let refused = Command::new(bin)
             .env_clear()
@@ -106,7 +123,7 @@ fn example(bin: &Path, dir: &Path) -> Result<()> {
             .output()?;
         require(
             refused.status.code() == Some(2),
-            "a non-preview command was accepted",
+            "a command outside the public release was accepted",
         )?;
     }
     Ok(())
@@ -162,7 +179,7 @@ pub(super) fn installed(dir: &Path) -> Result<()> {
     ] {
         require(
             fs::metadata(dir.join(file))?.len() > 0,
-            "missing preview content",
+            "missing release content",
         )?;
     }
     let bin = dir.join("bin/spec");

@@ -1,4 +1,4 @@
-//! Assemble the public Linux preview from a checked CLI and its actual
+//! Assemble the public Linux CLI from a checked CLI and its actual
 //! dependency set. Run the same acceptance tests on an unpacked download.
 mod notices;
 mod verify;
@@ -13,7 +13,7 @@ use std::process::{Command, ExitCode};
 
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
 const TARGET: &str = "x86_64-unknown-linux-musl";
-const VERSION: &str = "0.1.0-preview.1";
+const VERSION: &str = "0.1.0";
 
 fn require(ok: bool, why: &str) -> Result<()> {
     if !ok {
@@ -79,7 +79,7 @@ fn package(
     let binary = fs::canonicalize(exe)?;
     require(
         binary.starts_with(source),
-        "preview binary must be built in the source checkout",
+        "public binary must be built in the source checkout",
     )?;
     let bytes = fs::read(&binary)?;
     verify::elf(&bytes)?;
