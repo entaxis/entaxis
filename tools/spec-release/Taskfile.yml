@@ -1,0 +1,23 @@
+version: "3"
+
+tasks:
+  check:
+    desc: Check packaging and the installed preview verifier
+    cmds:
+      - cargo fmt --all -- --check
+      - cargo test --frozen
+      - cargo clippy --frozen --all-targets -- -D warnings
+
+  package:
+    desc: Assemble the Linux x86-64 preview and verify its installed files
+    requires:
+      vars: [SOURCE, BINARY, MUSL, OUTPUT]
+    cmds:
+      - cargo run --release --frozen -- package "{{.SOURCE}}" "{{.BINARY}}" "{{.MUSL}}" "{{.OUTPUT}}"
+
+  verify:
+    desc: Check an unpacked preview after checking the download digest
+    requires:
+      vars: [DIRECTORY]
+    cmds:
+      - cargo run --release --frozen -- verify "{{.DIRECTORY}}"

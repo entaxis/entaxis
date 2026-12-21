@@ -1,0 +1,42 @@
+# Entaxis Spec preview
+
+Run `bin/spec` from the unpacked directory on Linux x86-64.
+The program checks source files, prints models and simulates scenarios.
+It runs locally. No account or toolchain is required.
+
+## Try a reservation
+
+Three seats are available. Reserve two, cancel one, then book the last two.
+
+```sh
+bin/spec --version --json
+bin/spec check --json examples/seats.spec
+bin/spec model --v2 examples/seats.spec
+bin/spec sim examples/seats.spec --member Seats/matinee
+```
+
+The check prints a digest and an empty diagnostics list. The model describes
+the seats, operations and scenario. The simulation writes one JSON record per
+step. Follow `set.booked` through `2`, `1` and `3`. Change the last reservation
+to one seat and run the scenario again to see the failed expectation.
+
+Use the original sources for simulation. The `--v2` export is a draft inspection
+format. Its structure can change between previews. Use these commands on
+trusted projects. File-backed inputs are read on the machine running the CLI.
+
+## Scope
+
+The preview supports `systems 2` and `spec 0.3` sources. Only standard declarations
+are built in. There is no package catalog, build command, deployment command,
+external library loader or plugin runner in this distribution. Existing
+`entaxis:systems/1` projects keep their released tools.
+
+## Check the files
+
+```sh
+sha256sum --check SHA256SUMS
+```
+
+`release.json` identifies this build. The Entaxis preview artifacts are licensed
+under Apache License 2.0. See `LICENSE` and the notices in `licenses/` for the
+terms and attributions of bundled software.

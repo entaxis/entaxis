@@ -1,5 +1,14 @@
 # entaxis
 
+## Entaxis Spec preview
+
+Use the [Rust CLI preview](notes/spec-0.1.0-preview.1.md) on Linux x86-64
+to check `systems 2` and `spec 0.3` files, print the model and simulate a
+scenario. The [reservation example](archive/spec/seats.spec) and
+[quick start](archive/spec/README.md) are included in the archive.
+
+## Entaxis 0.7.5
+
 Binary releases of entaxis:systems/1: `entaxis-systems`, the language's command line, and
 `entaxis-realize`, its realization tool, with the standard library, the catalog of packages and
 the language reference.
@@ -13,7 +22,7 @@ the platforms, the developer tools.
 Schema, OpenAPI and AsyncAPI metaschemas and a Kubernetes 1.31 subset. A release carries the same
 files under `entaxis/embedded/`, and its binaries embed them.
 
-## Archives
+### Runtime archives
 
 Each release has one archive per target, `entaxis-<version>-<target>.tar.gz`, each with its
 `.sha256` ([the latest release](https://github.com/entaxis/entaxis/releases/latest)):
@@ -25,7 +34,7 @@ Each release has one archive per target, `entaxis-<version>-<target>.tar.gz`, ea
 | `aarch64-apple-darwin` | macOS 13 or later on Apple silicon (M1 or later) |
 | `x86_64-apple-darwin` | macOS 13 or later on an Intel processor |
 
-## Install
+### Install the runtime
 
 `<version>` is the release's version, `<target>` a target from the table.
 

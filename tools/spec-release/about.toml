@@ -1,0 +1,7 @@
+accepted = ["Apache-2.0", "MIT", "ISC", "Unicode-3.0", "BSD-3-Clause", "Zlib"]
+ignore-dev-dependencies = true
+ignore-build-dependencies = true
+ignore-transitive-dependencies = false
+
+[private]
+ignore = true

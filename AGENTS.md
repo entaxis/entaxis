@@ -75,8 +75,8 @@ release the tooling. So core is just the language tooling").
 - `Taskfile.yml`: in use from 0.5.0 on are `task bot` and `task publish-dev-tools` alone. Every
   other task is the path of releases 0.4.0 and earlier (§ Releases 0.4.0 and earlier); none of
   them builds a release of the Zig port. The file's variables read the checkouts beside this one
-  (`../core`, `../systems`, `../ui`; `ENTAXIS_CORE`, `ENTAXIS_SYSTEMS`, `ENTAXIS_UI` name
-  others) for every task: from a worktree with no such checkouts beside it, set the three.
+  named `core`, `systems` and `ui` for every task. In an isolated worktree set
+  `ENTAXIS_CORE`, `ENTAXIS_SYSTEMS` and `ENTAXIS_UI` to their respective checkouts.
   - `task bot`: refuses unless the bot's installation token (`ghs_...`) and its askpass are in
     `$XDG_RUNTIME_DIR/entaxis-bot/`, this checkout commits as `entaxis-bot[bot]`, and every
     commit of this repository has the bot as author and committer. `task publish-dev-tools`,
@@ -172,16 +172,15 @@ release.json         version, target, tag, core (the entaxis-core commit), zigre
 ```
 
 The binaries find the library in `systems/` and the live page in `ui/` beside `bin/`
-(`ENTAXIS_STDLIB` and `ENTAXIS_UI_DIR` name others). The layout mirrors the checkouts, so a path
-a package names to another checkout (`../../../ui/ui-kit/` from `systems/specs/domains/`) holds
-in a release too.
+(`ENTAXIS_STDLIB` and `ENTAXIS_UI_DIR` name others). The archive keeps the checkout layout so packages
+in `systems/specs/domains/` can find `ui/ui-kit/` from the root of the same release.
 
 ## Releases 0.4.0 and earlier
 
 Releases 0.2.0 to 0.4.0 were built from the Rust core with cargo by `Taskfile.yml`, from the
 checkouts beside this one, each at a commit, and tagged `v<version>+core.<sha>.systems.<sha>`.
-These tasks stay for that path; none of them builds a release from 0.5.0 on (they read
-`../core`'s `Cargo.toml` and `target/`):
+These tasks read `Cargo.toml` and `target/` in the archived core checkout. They apply
+only to releases through 0.4.0.
 
 - `task committed`: refuses a checkout of core, systems, ui or this repository with
   uncommitted changes.
@@ -249,8 +248,8 @@ publishes it:
 - One archive for Linux and macOS, `entaxis-dev-tools-<version>.tar.gz` with its `.sha256`: no
   binary, the tools' own files under `entaxis-dev-tools/`, which a user unpacks into the
   directory of the entaxis release its `release.json` names (`entaxis`, `core`, `systems`). Its
-  launchers take `../bin/entaxis-systems` and `../systems/specs` there and refuse a release of
-  other commits.
+  launchers read `bin/entaxis-systems` and `systems/specs` from that release directory
+  and refuse a release of other commits.
 - A GitHub release of its own, tag `dev-tools-v<version>+core.<sha>.systems.<sha>` on this
   repository's commit, title `entaxis-dev-tools <version> (for entaxis <entaxis version>)`,
   never marked latest (the latest release stays the language's). `task publish-dev-tools`
@@ -274,6 +273,35 @@ Only the download job needs access to drafts. Each native job verifies its add-o
 matching runtime digest and the installed command with a new JSX project. The macOS jobs
 also verify the ad hoc signature and refuse translation. Publish after all four jobs pass.
 The language workflows select only runtime tags on release events.
+
+## Rust CLI preview
+
+The preview uses a separate `spec-v` tag and is a prerelease. Keep the stable
+runtime as latest. The [archive guide](archive/spec/README.md) and its
+[example](archive/spec/seats.spec) travel together. The public inputs contain
+no compiler source. The tool lives in [tools/spec-release](tools/spec-release).
+
+Prepare a clean, gated compiler revision on the distribution worker. Build
+`spec-cli` with its lock file, no default features, release optimizations,
+the x86-64 Linux musl target and path remapping. Set the build commit from
+the source checkout and the dirty bit to zero. Install the matching Rust
+standard library notices, cargo-about 0.9.1 and the musl 1.2.5 COPYRIGHT file.
+The packager verifies the musl file by digest. Run the package task with
+absolute paths to the clean source checkout, its binary and that copyright file.
+Both checkouts must be clean. The package task writes a new directory in `dist/`.
+
+```sh
+task -t tools/spec-release/Taskfile.yml check
+task -t tools/spec-release/Taskfile.yml package SOURCE="$SOURCE" BINARY="$BINARY" MUSL="$MUSL" OUTPUT="$PWD/dist"
+task -t tools/spec-release/Taskfile.yml verify DIRECTORY="$DIRECTORY"
+```
+
+Verify the extracted archive and its outer digest, then scan it and all public
+history for disclosure. Keep required third-party notices intact. Verify the tag
+and commit, both downloaded assets and the clean extracted directory again
+before and after publication. Tag the distribution commit as the bot and name
+the tested compiler and distribution revisions in `release.json`. The two
+release assets are the archive and its `.sha256` file.
 
 ## Rules
 
