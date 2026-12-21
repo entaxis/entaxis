@@ -18,10 +18,20 @@ bin/spec sim examples/seats.spec --member Seats/matinee
 
 Look for three steps. The number of bookings moves from 2 to 1 to 3.
 
+## Preview scope
+
 - Use trusted `systems 2` and `spec 0.3` sources. Only standard declarations are built in.
 - Use source files for simulation. The version 2 model export is a draft for inspection.
+- Generic systems check the input types of each instance. Supply any secret
+  value in a local test file. The CLI rejects secret inputs on the command line.
 - Builds, deployment, external libraries, plugins and the catalog are outside this preview.
 - Entaxis 0.7.5 remains the stable release for `entaxis:systems/1`.
 
 The preview artifacts are licensed under Apache License 2.0. The archive includes
 the license and third-party notices. The compiler source remains private.
+
+## Archive SHA-256
+
+```text
+ed6d97a6f33d219e82e0c14676b30b696c3f0dbfa62ae081a338217b44848bbc  entaxis-spec-0.1.0-preview.1-x86_64-unknown-linux-musl.tar.gz
+```
