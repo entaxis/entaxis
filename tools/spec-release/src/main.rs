@@ -120,13 +120,19 @@ fn path_flags(source: &Path) -> Result<Vec<String>> {
     Ok(flags)
 }
 
-fn compile(source: &Path, commit: &str) -> Result<PathBuf> {
-    let target = source.join("target");
+/// Compile the public command line of `source` from an empty directory. The compile cache may
+/// not answer: it would repeat an earlier result instead of proving it.
+fn compile(source: &Path, commit: &str) -> Result<Vec<u8>> {
+    let target = source.join("target/public");
+    if target.exists() {
+        fs::remove_dir_all(&target)?;
+    }
     execute(
         Command::new("cargo")
             .current_dir(source)
             .env("SPEC_COMMIT", commit)
             .env("SPEC_DIRTY", "0")
+            .env("SCCACHE_RECACHE", "1")
             .env("CARGO_ENCODED_RUSTFLAGS", path_flags(source)?.join("\x1f"))
             .args([
                 "build",
@@ -143,7 +149,15 @@ fn compile(source: &Path, commit: &str) -> Result<PathBuf> {
             ])
             .arg(&target),
     )?;
-    Ok(target.join(TARGET).join("release/spec"))
+    Ok(fs::read(target.join(TARGET).join("release/spec"))?)
+}
+
+/// What `compile` gives, once two runs gave the same bytes.
+fn twice(compile: impl Fn() -> Result<Vec<u8>>) -> Result<Vec<u8>> {
+    let first = compile()?;
+    require(first == compile()?, "two compilations gave two binaries")?;
+    println!("Two compilations from an empty directory gave the same binary.");
+    Ok(first)
 }
 
 /// Build the public command line of the clean checkout `source` and pack it with its guide,
@@ -151,7 +165,7 @@ fn compile(source: &Path, commit: &str) -> Result<PathBuf> {
 fn build(source: &Path, distribution: &Path, output: &Path) -> Result<()> {
     let commit = revision(source)?;
     let release = revision(distribution)?;
-    let bytes = fs::read(compile(source, &commit)?)?;
+    let bytes = twice(|| compile(source, &commit))?;
     fs::create_dir_all(output)?;
     let dir = output.join(name());
     fs::create_dir(&dir)?;
@@ -278,4 +292,17 @@ fn main() -> ExitCode {
         return ExitCode::FAILURE;
     }
     ExitCode::SUCCESS
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_binary_that_no_second_compilation_repeats_is_refused() {
+        let runs = std::cell::Cell::new(0);
+        assert!(twice(|| Ok(vec![runs.replace(runs.get() + 1)])).is_err());
+        assert_eq!(runs.get(), 2);
+        assert_eq!(twice(|| Ok(vec![7])).unwrap(), [7]);
+    }
 }
