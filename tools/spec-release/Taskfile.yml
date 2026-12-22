@@ -28,3 +28,10 @@ tasks:
       vars: [DIRECTORY]
     cmds:
       - cargo run --release --frozen -- verify "{{.DIRECTORY}}"
+
+  publish:
+    desc: Print the commands that publish the built archive, and run them with -- --publish
+    requires:
+      vars: [OUTPUT]
+    cmds:
+      - cargo run --release --frozen -- publish "{{.OUTPUT}}" {{.CLI_ARGS}}

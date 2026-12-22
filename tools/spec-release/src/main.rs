@@ -2,6 +2,7 @@
 //! dependency set. Run the same acceptance tests on an unpacked download.
 mod notices;
 mod private;
+mod publish;
 mod verify;
 
 use serde_json::{Value, json};
@@ -259,8 +260,14 @@ fn run() -> Result<()> {
         ["build", source, output] => build(&fs::canonicalize(source)?, root, Path::new(output)),
         ["notices", source] => review(&fs::canonicalize(source)?, root),
         ["verify", dir] => verify::installed(&fs::canonicalize(dir)?).map(drop),
+        ["publish", output] => publish::publish(root, &fs::canonicalize(output)?, false),
+        ["publish", output, "--publish"] => {
+            publish::publish(root, &fs::canonicalize(output)?, true)
+        }
         _ => Err(
-            "usage: spec-release build SOURCE OUTPUT | notices SOURCE | verify DIRECTORY".into(),
+            "usage: spec-release build SOURCE OUTPUT | notices SOURCE | verify DIRECTORY | \
+                  publish OUTPUT [--publish]"
+                .into(),
         ),
     }
 }
