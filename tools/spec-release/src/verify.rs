@@ -64,7 +64,7 @@ pub(super) fn elf(data: &[u8]) -> Result<()> {
         )?;
     }
     if let Some(form) = private::find(data) {
-        return Err(format!("the binary names {form}").into());
+        return Err(format!("the binary names {form} ({})", private::scope()).into());
     }
     Ok(())
 }
@@ -190,6 +190,7 @@ pub(super) fn installed(dir: &Path) -> Result<Value> {
     version(&bin, release["spec"].as_str().ok_or("missing commit")?)?;
     example(&bin, dir)?;
     println!("Verified the binary, revision, texts, notices and all three commands.");
+    println!("Private text in the binary: none ({}).", private::scope());
     Ok(release)
 }
 

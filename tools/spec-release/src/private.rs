@@ -15,14 +15,19 @@ const PLACES: [&str; 9] = [
     "git@",
 ];
 
-/// Text around a place: at least this many characters without a control character, so that
-/// machine code is not read as text.
+/// A text is a run of valid UTF-8 of at least this many bytes without a control character other
+/// than a line break or a tab. The rest is machine code and numbers.
 const TEXT: usize = 16;
+
+/// What `find` read, for a message.
+pub(super) fn scope() -> String {
+    format!("read: every text of at least {TEXT} bytes; not read: shorter texts")
+}
 
 /// The first thing `data` must not name.
 pub(super) fn find(data: &[u8]) -> Option<&'static str> {
-    String::from_utf8_lossy(data)
-        .split(|c: char| c == '\u{fffd}' || (c.is_control() && !matches!(c, '\n' | '\t' | '\r')))
+    data.split(|b| b.is_ascii_control() && !b"\n\r\t".contains(b))
+        .flat_map(|run| run.utf8_chunks().map(|part| part.valid()))
         .filter(|text| text.len() >= TEXT)
         .find_map(in_text)
 }
@@ -116,6 +121,24 @@ fn ends_with_a_record(text: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The two bytes of `§` occur in machine code too; a text beside machine code is still read.
+    #[test]
+    fn machine_code_is_no_text_and_a_text_has_a_least_length() {
+        let code = b"H\x8BL$@H\x8BT$8\xE8\xC2\xA7\x90H\x89D$HHH\x8BT$pH\x8BT$`H\xD3";
+        assert!(code.len() >= TEXT && !code.iter().any(u8::is_ascii_control));
+        assert_eq!(find(code), None);
+        for text in [
+            "as the format says in §4.1 of it",
+            "in\tdocs/other.md\r\n",
+            "git@host.example",
+        ] {
+            let data = [code.as_slice(), text.as_bytes(), code].concat();
+            assert!(find(&data).is_some(), "{text}");
+        }
+        assert_eq!("git@host.example".len(), TEXT);
+        assert_eq!(find(b"git@host.exampl"), None);
+    }
 
     #[test]
     fn each_form_is_found_between_machine_code_and_public_text_is_not() {
