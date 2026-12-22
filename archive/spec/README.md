@@ -35,7 +35,7 @@ projects. File inputs are read on the computer running the CLI.
 
 The CLI supports `systems 2` and `spec 0.3` sources. Only standard declarations
 are built in. There is no package catalog, build command, deployment command,
-external library loader or plugin runner in this distribution. Existing
+external library loader or plugin runner in this release. Existing
 `entaxis:systems/1` projects keep their released tools.
 
 ## Check the files

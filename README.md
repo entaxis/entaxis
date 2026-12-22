@@ -1,11 +1,10 @@
 # entaxis
 
-## Entaxis Spec preview
+## Entaxis Spec 0.1.0
 
-Use the [Rust CLI preview](notes/spec-0.1.0-preview.1.md) on Linux x86-64
-to check `systems 2` and `spec 0.3` files, print the model and simulate a
-scenario. The [reservation example](archive/spec/seats.spec) and
-[quick start](archive/spec/README.md) are included in the archive.
+[Entaxis Spec](notes/spec-0.1.0.md) for Linux x86-64 checks `systems 2` and `spec 0.3` files,
+prints the model and simulates a scenario. The archive includes a
+[reservation example](archive/spec/seats.spec) and a [quick start](archive/spec/README.md).
 
 ## Entaxis 0.7.5
 
