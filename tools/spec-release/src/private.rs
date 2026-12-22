@@ -57,7 +57,10 @@ fn in_text(text: &str) -> Option<&'static str> {
             .any(|(i, _)| ends_with_a_record(&text[..i]))
         || after("slice ")
             .any(|r| r.starts_with(|c: char| c.is_ascii_uppercase() || c.is_ascii_digit()))
-        || after("gap ").any(|r| word(r.trim_start_matches('`')).matches('-').count() > 1)
+        || after("gap ").any(|r| {
+            let id = word(r.trim_start_matches('`')).split('-');
+            id.filter(|part| !part.is_empty()).count() > 2
+        })
     {
         return Some("an internal record");
     }
@@ -152,6 +155,8 @@ mod tests {
             "signs nothing (RFC 7518 §3.6) and RFC 3261, §17",
             "f(X, Y) and the SHA (SHA-256) of a file (B)",
             "a gap log is read with the option `--gaps`",
+            // Two texts the compiler put side by side.
+            "ambiguous gap idunplaced-package--------",
             "every day at 09:00:00 of the zone, or 01:30",
             "the layer enforces it only at L4: say so there",
         ] {
