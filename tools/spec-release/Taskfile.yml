@@ -30,8 +30,8 @@ tasks:
       - cargo run --release --frozen -- verify "{{.DIRECTORY}}"
 
   publish:
-    desc: Print the commands that publish the built archive, and run them with -- --publish
+    desc: Print the commands that publish the built archive with the tool the worker built, and run them with -- --publish
     requires:
       vars: [OUTPUT]
     cmds:
-      - cargo run --release --frozen -- publish "{{.OUTPUT}}" {{.CLI_ARGS}}
+      - target/release/spec-release publish "{{.OUTPUT}}" {{.CLI_ARGS}}

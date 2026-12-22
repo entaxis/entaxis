@@ -283,20 +283,32 @@ Keep the final systems/1 release intact. The [archive guide](archive/spec/README
 [example](archive/spec/seats.spec) travel together. The public inputs contain
 no compiler source. The tool lives in [tools/spec-release](tools/spec-release).
 
-Prepare a clean, gated compiler revision on the distribution worker. Build
-`spec-cli` with its lock file, no default features, release optimizations,
-the x86-64 Linux musl target and path remapping. Set the build commit from
-the source checkout and the dirty bit to zero. Install the matching Rust
-standard library notices, cargo-about 0.9.1 and the musl 1.2.5 COPYRIGHT file.
-The packager verifies the musl file by digest. Run the package task with
-absolute paths to the clean source checkout, its binary and that copyright file.
-Both checkouts must be clean. The package task writes a new directory in `dist/`.
+Build on the distribution worker from two clean checkouts: the gated compiler
+revision and this repository. The worker needs the Rust toolchain with the
+x86-64 Linux musl target and the component `rust-src`, and cargo-about 0.9.1.
+Give absolute paths, and a new directory in `dist/` as the output.
 
 ```sh
 task -t tools/spec-release/Taskfile.yml check
-task -t tools/spec-release/Taskfile.yml package SOURCE="$SOURCE" BINARY="$BINARY" MUSL="$MUSL" OUTPUT="$PWD/dist"
+task -t tools/spec-release/Taskfile.yml build SOURCE="$SOURCE" OUTPUT="$OUTPUT"
 task -t tools/spec-release/Taskfile.yml verify DIRECTORY="$DIRECTORY"
+task -t tools/spec-release/Taskfile.yml publish OUTPUT="$OUTPUT"
 ```
+
+- `build` compiles twice from an empty directory without the compile cache and
+  stops when the two binaries differ. It computes the path flags from the
+  locked dependencies, adds the notices, then packs and verifies the archive.
+- `notices SOURCE="$SOURCE"` rewrites `tools/spec-release/notices.sha256`. Run it
+  after a change of the compiler's lock file or of the toolchain, review the
+  difference and commit it. `build` stops on a notice that was not reviewed.
+- Add the line of the `.sha256` file to the release notes in `notes/` and commit
+  it. `publish` stops without it.
+- `publish` runs on the workstation, where the bot's token is, and never on the
+  worker. Never send the token to the worker. The worker builds the tool: bring
+  back the output directory and `tools/spec-release/target/release/spec-release`
+  to the same paths. The task runs that file and compiles nothing.
+- `publish` prints its commands and carries out none. With `-- --publish` it tags,
+  pushes and creates the release as the bot.
 
 Verify the extracted archive and its outer digest, then scan it and all public
 history for disclosure. Keep required third-party notices intact. Verify the tag
