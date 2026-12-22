@@ -38,3 +38,10 @@ Look for three steps. The number of bookings moves from 2 to 1 to 3.
 
 The released artifacts are licensed under Apache License 2.0. The archive includes the license
 and third-party notices. The compiler source is not published.
+
+## Compiler revision and archive SHA-256
+
+```text
+OPEN-RELEASE-COMMIT  compiler
+OPEN-ARCHIVE-DIGEST  entaxis-spec-0.1.0-x86_64-unknown-linux-musl.tar.gz
+```

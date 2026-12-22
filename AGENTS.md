@@ -301,8 +301,10 @@ task -t tools/spec-release/Taskfile.yml publish OUTPUT="$OUTPUT"
 - `notices SOURCE="$SOURCE"` rewrites `tools/spec-release/notices.sha256`. Run it
   after a change of the compiler's lock file or of the toolchain, review the
   difference and commit it. `build` stops on a notice that was not reviewed.
-- Add the line of the `.sha256` file to the release notes in `notes/` and commit
-  it. `publish` stops without it.
+- The release notes in `notes/` keep two open places until the final build:
+  `OPEN-RELEASE-COMMIT` and `OPEN-ARCHIVE-DIGEST`. Fill them with `spec` of
+  `release.json` and the digest of the `.sha256` file and commit. `publish` stops
+  while a place is open and when either is not that of the archive.
 - `publish` runs on the workstation, where the bot's token is, and never on the
   worker. Never send the token to the worker. The worker builds the tool: bring
   back the output directory and `tools/spec-release/target/release/spec-release`

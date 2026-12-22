@@ -4,6 +4,9 @@ use super::*;
 
 const REPOSITORY: &str = "entaxis/entaxis";
 
+/// How a place of the announcement starts that waits for the final build.
+const OPEN: &str = "OPEN-";
+
 /// The bot's installation token and the program that answers git with it.
 struct Bot {
     token: String,
@@ -95,6 +98,21 @@ fn carry_out(steps: Vec<Command>, bot: Option<Bot>, config: &Path) -> Result<()>
     Ok(())
 }
 
+/// The announcement leaves no place open and names the compiler and the digest of this archive.
+fn announced(notes: &str, commit: &str, sum: &str) -> Result<()> {
+    if let Some(place) = notes.split_whitespace().find(|word| word.contains(OPEN)) {
+        return Err(format!("the announcement still has the open place {place}").into());
+    }
+    require(
+        valid_commit(commit) && notes.contains(&format!("{commit}  compiler\n")),
+        "the announcement does not name the compiler revision of this archive",
+    )?;
+    require(
+        notes.contains(sum),
+        "the announcement does not hold the digest of this archive",
+    )
+}
+
 pub(super) fn publish(root: &Path, output: &Path, carry: bool) -> Result<()> {
     revision(root)?;
     let archive = output.join(format!("{}.tar.gz", name()));
@@ -121,9 +139,10 @@ pub(super) fn publish(root: &Path, output: &Path, carry: bool) -> Result<()> {
         release["distribution"].as_str().unwrap_or_default(),
         "HEAD",
     ]))?;
-    require(
-        fs::read_to_string(root.join(format!("notes/spec-{VERSION}.md")))?.contains(&sum),
-        "the announcement does not hold the digest of this archive",
+    announced(
+        &fs::read_to_string(root.join(format!("notes/spec-{VERSION}.md")))?,
+        release["spec"].as_str().unwrap_or_default(),
+        &sum,
     )?;
     let bot = if carry { Some(bot(root)?) } else { None };
     carry_out(steps(root, &archive, &release), bot, &output.join(".gh"))
@@ -132,6 +151,40 @@ pub(super) fn publish(root: &Path, output: &Path, carry: bool) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_open_place_or_another_build_stops_the_publication() {
+        let (commit, digest) = ("a".repeat(40), "b".repeat(64));
+        let sum = format!("{digest}  {}.tar.gz\n", name());
+        let notes = |commit: &str, digest: &str| {
+            format!(
+                "```text\n{commit}  compiler\n{digest}  {}.tar.gz\n```\n",
+                name()
+            )
+        };
+        announced(&notes(&commit, &digest), &commit, &sum).unwrap();
+        for (text, why) in [
+            (
+                notes("OPEN-RELEASE-COMMIT", &digest),
+                "open place OPEN-RELEASE-COMMIT",
+            ),
+            (
+                notes(&commit, "OPEN-ARCHIVE-DIGEST"),
+                "open place OPEN-ARCHIVE-DIGEST",
+            ),
+            (
+                format!("{}(`OPEN-RELEASE-COMMIT`)", notes(&commit, &digest)),
+                "open place",
+            ),
+            (notes(&"c".repeat(40), &digest), "compiler revision"),
+            (notes(&commit, &"c".repeat(64)), "digest"),
+            (String::new(), "compiler revision"),
+        ] {
+            let error = announced(&text, &commit, &sum).unwrap_err().to_string();
+            assert!(error.contains(why), "{error}");
+        }
+        assert!(announced(&notes("", &digest), "", &sum).is_err());
+    }
 
     #[test]
     fn a_step_runs_only_with_the_bot_and_the_runtime_stays_the_latest_release() {
