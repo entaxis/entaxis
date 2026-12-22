@@ -2,7 +2,29 @@
 //! cargo-about against Cargo and retain the original bundled notices.
 use super::*;
 
-const MUSL: &str = "f9bc4423732350eb0b3f7ed7e91d530298476f8fec0c6c427a1c04ade22655af";
+/// The musl 1.2.5 COPYRIGHT file, whose code the static binary holds.
+const MUSL: &str = include_str!("../notices/musl.txt");
+
+/// Parts of the Rust standard library the toolchain's COPYRIGHT-library.html leaves out.
+const LINKED: [&str; 6] = [
+    "addr2line",
+    "adler2",
+    "compiler-builtins",
+    "libunwind",
+    "miniz_oxide",
+    "object",
+];
+
+/// The digest of every notice of this release by its path, as reviewed (`notices.sha256`).
+pub(super) fn tracked() -> Result<BTreeMap<String, String>> {
+    include_str!("../notices.sha256")
+        .lines()
+        .map(|l| {
+            let (sum, name) = l.split_once("  ").ok_or("invalid line in notices.sha256")?;
+            Ok((name.to_owned(), sum.to_owned()))
+        })
+        .collect()
+}
 
 fn field<'a>(value: &'a Value, key: &str) -> Result<&'a str> {
     value[key]
@@ -174,27 +196,67 @@ fn write_dependencies(source: &Path, distribution: &Path, dir: &Path) -> Result<
     Ok(entries.len())
 }
 
-pub(super) fn write(source: &Path, distribution: &Path, dir: &Path, musl: &Path) -> Result<usize> {
-    let root = PathBuf::from(line(Command::new("rustc").args(["--print", "sysroot"]))?)
-        .join("share/doc/rust");
+/// The licenses of the parts of the Rust standard library, from the sources the toolchain
+/// ships as its component `rust-src`.
+fn write_library(sources: &Path, dir: &Path) -> Result<()> {
+    let mut parts = BTreeMap::from([
+        (
+            "libunwind".to_owned(),
+            sources.join("src/llvm-project/libunwind"),
+        ),
+        (
+            "compiler-builtins".to_owned(),
+            sources.join("library/compiler-builtins"),
+        ),
+    ]);
+    for part in fs::read_dir(sources.join("library/vendor"))? {
+        let part = part?;
+        let name = part
+            .file_name()
+            .into_string()
+            .map_err(|_| "unexpected crate name")?;
+        parts.insert(name, part.path());
+    }
+    let mut text = String::from("Licenses of the parts of the Rust standard library\n");
+    let mut held = BTreeSet::new();
+    for (name, root) in parts {
+        let mut licenses = String::new();
+        original_files(&root, &mut licenses)?;
+        if !licenses.is_empty() {
+            text.push_str(&format!("\n=== {name} ===\n{licenses}"));
+            held.insert(name);
+        }
+    }
+    for part in LINKED {
+        let holds = |name: &String| name == part || name.starts_with(&format!("{part}-"));
+        require(held.iter().any(holds), "a linked part has no license")?;
+    }
+    fs::write(dir.join("rust-library.txt"), text)?;
+    Ok(())
+}
+
+/// Every notice of the archive, from its source: the toolchain that builds `source`, its
+/// crates and the tracked musl text.
+pub(super) fn write(source: &Path, distribution: &Path, dir: &Path) -> Result<usize> {
+    let sysroot = PathBuf::from(line(
+        Command::new("rustc")
+            .current_dir(source)
+            .args(["--print", "sysroot"]),
+    )?);
+    let root = sysroot.join("share/doc/rust");
     let licenses = dir.join("licenses");
-    fs::create_dir(&licenses)?;
-    require(
-        hex(&fs::read(musl)?) == MUSL,
-        "expected the musl 1.2.5 COPYRIGHT file",
-    )?;
-    fs::copy(musl, licenses.join("musl.txt"))?;
+    fs::create_dir_all(licenses.join("licenses"))?;
+    fs::write(licenses.join("musl.txt"), MUSL)?;
     fs::copy(root.join("licenses/Apache-2.0.txt"), dir.join("LICENSE"))?;
-    fs::copy(
-        root.join("COPYRIGHT-library.html"),
-        licenses.join("COPYRIGHT-library.html"),
-    )?;
-    fs::create_dir(licenses.join("licenses"))?;
+    for name in ["COPYRIGHT.html", "COPYRIGHT-library.html"] {
+        fs::copy(root.join(name), licenses.join(name))?;
+    }
     for f in fs::read_dir(root.join("licenses"))? {
         let f = f?;
         require(f.file_type()?.is_file(), "invalid Rust license file")?;
         fs::copy(f.path(), licenses.join("licenses").join(f.file_name()))?;
     }
+    write_library(&sysroot.join("lib/rustlib/src/rust"), &licenses)?;
     write_dependencies(source, distribution, &licenses)
 }
 
@@ -213,5 +275,7 @@ mod tests {
         assert!(heading("LICENSE-other-bits"));
         assert!(heading("COPYRIGHT"));
         assert!(!heading("Cargo.toml"));
+        let notices = tracked().unwrap();
+        assert_eq!(notices["licenses/musl.txt"], hex(MUSL.as_bytes()));
     }
 }

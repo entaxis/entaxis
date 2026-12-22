@@ -8,12 +8,19 @@ tasks:
       - cargo test --frozen
       - cargo clippy --frozen --all-targets -- -D warnings
 
-  package:
-    desc: Assemble the Linux x86-64 CLI and verify its installed files
+  build:
+    desc: Build the public CLI of a clean Spec checkout and pack it for release
     requires:
-      vars: [SOURCE, BINARY, MUSL, OUTPUT]
+      vars: [SOURCE, OUTPUT]
     cmds:
-      - cargo run --release --frozen -- package "{{.SOURCE}}" "{{.BINARY}}" "{{.MUSL}}" "{{.OUTPUT}}"
+      - cargo run --release --frozen -- build "{{.SOURCE}}" "{{.OUTPUT}}"
+
+  notices:
+    desc: Take the current notices as reviewed after a change of the dependencies
+    requires:
+      vars: [SOURCE]
+    cmds:
+      - cargo run --release --frozen -- notices "{{.SOURCE}}"
 
   verify:
     desc: Check an unpacked release after checking the download digest

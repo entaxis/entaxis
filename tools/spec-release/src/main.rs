@@ -1,6 +1,7 @@
 //! Assemble the public Linux CLI from a checked CLI and its actual
 //! dependency set. Run the same acceptance tests on an unpacked download.
 mod notices;
+mod private;
 mod verify;
 
 use serde_json::{Value, json};
@@ -8,12 +9,14 @@ use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
 use std::error::Error;
 use std::fs;
+use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
 const TARGET: &str = "x86_64-unknown-linux-musl";
 const VERSION: &str = "0.1.0";
+const COMMANDS: [&str; 3] = ["check", "model", "sim"];
 
 fn require(ok: bool, why: &str) -> Result<()> {
     if !ok {
@@ -67,49 +70,107 @@ fn name() -> String {
     format!("entaxis-spec-{VERSION}-{TARGET}")
 }
 
-fn package(
-    source: &Path,
-    exe: &Path,
-    distribution: &Path,
-    musl: &Path,
-    output: &Path,
-) -> Result<()> {
+fn manifest(spec: &str, distribution: &str, binary: &[u8], crates: u64) -> Value {
+    json!({
+        "name":"entaxis-spec","version":VERSION,"target":TARGET,
+        "tag":format!("spec-v{VERSION}"),"spec":spec,"distribution":distribution,
+        "commands":COMMANDS,"license":"Apache-2.0",
+        "binary_sha256":hex(binary),"third_party_crates":crates
+    })
+}
+
+/// The compiler flags that name each source by what it is, not by where it lies on this
+/// computer. The places come from the locked dependencies: the directory that holds the crates
+/// of the registry, and that of each crate of a pinned repository, which stays unnamed.
+fn path_flags(source: &Path) -> Result<Vec<String>> {
+    let metadata: Value =
+        serde_json::from_slice(&execute(Command::new("cargo").current_dir(source).args([
+            "metadata",
+            "--frozen",
+            "--format-version",
+            "1",
+            "--filter-platform",
+            TARGET,
+        ]))?)?;
+    let mut places = BTreeMap::new();
+    for package in metadata["packages"].as_array().ok_or("missing packages")? {
+        let (name, up) = match package["source"].as_str() {
+            Some(from) if from.starts_with("registry+") => ("vendor", 2),
+            Some(_) => ("lib", 1),
+            None => continue,
+        };
+        let place = package["manifest_path"]
+            .as_str()
+            .and_then(|m| Path::new(m).ancestors().nth(up))
+            .ok_or("missing place of a crate")?;
+        places.insert(place.to_owned(), name);
+    }
+    let home = PathBuf::from(std::env::var_os("HOME").ok_or("no HOME")?);
+    // rustc takes the last flag that fits: the widest place comes first.
+    let mut flags = vec!["--remap-path-scope=all".to_owned()];
+    for (place, name) in [(home, "build"), (source.to_owned(), "spec")]
+        .into_iter()
+        .chain(places)
+    {
+        let place = place.to_str().ok_or("invalid path")?;
+        flags.push(format!("--remap-path-prefix={place}={name}"));
+    }
+    flags.extend(["-Cstrip=symbols", "-Clinker=rust-lld"].map(str::to_owned));
+    Ok(flags)
+}
+
+fn compile(source: &Path, commit: &str) -> Result<PathBuf> {
+    let target = source.join("target");
+    execute(
+        Command::new("cargo")
+            .current_dir(source)
+            .env("SPEC_COMMIT", commit)
+            .env("SPEC_DIRTY", "0")
+            .env("CARGO_ENCODED_RUSTFLAGS", path_flags(source)?.join("\x1f"))
+            .args([
+                "build",
+                "--frozen",
+                "--release",
+                "--no-default-features",
+                "-p",
+                "spec-cli",
+                "--bin",
+                "spec",
+                "--target",
+                TARGET,
+                "--target-dir",
+            ])
+            .arg(&target),
+    )?;
+    Ok(target.join(TARGET).join("release/spec"))
+}
+
+/// Build the public command line of the clean checkout `source` and pack it with its guide,
+/// example and notices into `output`.
+fn build(source: &Path, distribution: &Path, output: &Path) -> Result<()> {
     let commit = revision(source)?;
     let release = revision(distribution)?;
-    let binary = fs::canonicalize(exe)?;
-    require(
-        binary.starts_with(source),
-        "public binary must be built in the source checkout",
-    )?;
-    let bytes = fs::read(&binary)?;
-    verify::elf(&bytes)?;
-    verify::version(&binary, &commit)?;
+    let bytes = fs::read(compile(source, &commit)?)?;
     fs::create_dir_all(output)?;
     let dir = output.join(name());
     fs::create_dir(&dir)?;
     fs::create_dir(dir.join("bin"))?;
     fs::create_dir(dir.join("examples"))?;
-    fs::copy(&binary, dir.join("bin/spec"))?;
-    fs::copy(
-        distribution.join("archive/spec/README.md"),
-        dir.join("README.md"),
-    )?;
-    fs::copy(
-        distribution.join("archive/spec/seats.spec"),
-        dir.join("examples/seats.spec"),
-    )?;
-    let count = notices::write(source, distribution, &dir, musl)?;
-    let manifest = json!({
-        "name":"entaxis-spec","version":VERSION,"target":TARGET,
-        "tag":format!("spec-v{VERSION}"),"spec":commit,"distribution":release,
-        "commands":["check","model","sim"],"license":"Apache-2.0",
-        "binary_sha256":hex(&bytes),"third_party_crates":count
-    });
+    fs::write(dir.join("bin/spec"), &bytes)?;
+    fs::set_permissions(dir.join("bin/spec"), fs::Permissions::from_mode(0o755))?;
+    for (from, to) in [
+        ("README.md", "README.md"),
+        ("seats.spec", "examples/seats.spec"),
+    ] {
+        fs::copy(distribution.join("archive/spec").join(from), dir.join(to))?;
+    }
+    let count = notices::write(source, distribution, &dir)?;
+    let manifest = manifest(&commit, &release, &bytes, count as u64);
     fs::write(
         dir.join("release.json"),
         serde_json::to_string_pretty(&manifest)? + "\n",
     )?;
-    fs::write(dir.join("SHA256SUMS"), checksums(&dir)?)?;
+    fs::write(dir.join("SHA256SUMS"), listing(&checksums(&dir)?))?;
     verify::installed(&dir)?;
     let tar = format!("{}.tar.gz", name());
     require(!output.join(&tar).exists(), "archive already exists")?;
@@ -138,7 +199,32 @@ fn package(
     Ok(())
 }
 
-fn checksums(dir: &Path) -> Result<String> {
+/// Take the notices of `source` as reviewed: rewrite their tracked digests.
+fn review(source: &Path, distribution: &Path) -> Result<()> {
+    let tool = distribution.join("tools/spec-release");
+    let dir = tool.join("target/notices");
+    if dir.exists() {
+        fs::remove_dir_all(&dir)?;
+    }
+    fs::create_dir_all(&dir)?;
+    notices::write(source, distribution, &dir)?;
+    fs::write(tool.join("notices.sha256"), listing(&checksums(&dir)?))?;
+    println!(
+        "Review the difference of notices.sha256 and the texts in {}.",
+        dir.display()
+    );
+    Ok(())
+}
+
+/// The file `SHA256SUMS` of these digests by path.
+fn listing(files: &BTreeMap<String, String>) -> String {
+    files
+        .iter()
+        .map(|(path, sum)| format!("{sum}  {path}\n"))
+        .collect()
+}
+
+fn checksums(dir: &Path) -> Result<BTreeMap<String, String>> {
     let mut files = BTreeMap::new();
     fn visit(root: &Path, path: &Path, files: &mut BTreeMap<String, String>) -> Result<()> {
         for entry in fs::read_dir(path)? {
@@ -159,26 +245,22 @@ fn checksums(dir: &Path) -> Result<String> {
         Ok(())
     }
     visit(dir, dir, &mut files)?;
-    Ok(files
-        .into_iter()
-        .map(|(path, sum)| format!("{sum}  {path}\n"))
-        .collect())
+    Ok(files)
 }
 
 fn run() -> Result<()> {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .ancestors()
+        .nth(2)
+        .ok_or("missing release root")?;
     let args: Vec<PathBuf> = std::env::args_os().skip(1).map(PathBuf::from).collect();
-    match args.as_slice() {
-        [cmd, dir] if cmd == Path::new("verify") => verify::installed(&dir.canonicalize()?),
-        [cmd, source, bin, musl, output] if cmd == Path::new("package") => {
-            let root = Path::new(env!("CARGO_MANIFEST_DIR"))
-                .ancestors()
-                .nth(2)
-                .ok_or("missing release root")?;
-            package(&source.canonicalize()?, bin, root, musl, output)
-        }
+    let words: Vec<&str> = args.iter().filter_map(|a| a.to_str()).collect();
+    match words.as_slice() {
+        ["build", source, output] => build(&fs::canonicalize(source)?, root, Path::new(output)),
+        ["notices", source] => review(&fs::canonicalize(source)?, root),
+        ["verify", dir] => verify::installed(&fs::canonicalize(dir)?).map(drop),
         _ => Err(
-            "usage: spec-release package SOURCE BINARY MUSL-COPYRIGHT OUTPUT | verify DIRECTORY"
-                .into(),
+            "usage: spec-release build SOURCE OUTPUT | notices SOURCE | verify DIRECTORY".into(),
         ),
     }
 }
