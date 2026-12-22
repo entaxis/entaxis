@@ -24,6 +24,8 @@ Look for three steps. The number of bookings moves from 2 to 1 to 3.
 - A file without a language line, or with an unknown version, is answered with the versions
   this release reads.
 - The help lists only what this release runs.
+- An `if` or a `default` with one branch of an unknown type has the type `Any`. The preview took
+  the type of the other branch and missed a wrong use of the result.
 - The archive holds the notices of every part of the Rust standard library, of LLVM libunwind
   and of musl.
 
@@ -35,6 +37,25 @@ Look for three steps. The number of bookings moves from 2 to 1 to 3.
 - A secret value comes from a local test file. The CLI rejects it on the command line.
 - Builds, deployment, external libraries, plugins and the catalog are not in this release.
 - Entaxis 0.7.5 stays the release for `entaxis:systems/1` and is the one marked latest.
+
+## Forms of `systems 2` that this release refuses
+
+`check` names each of these forms at its place in the source. A declaration that no system
+reaches gets the warning `unreached` when the files form one unit.
+
+- Realization: `primitive`, `remote`.
+- Consumption: `consumable`, `#[consumes]`, `#[on_behalf_of]`, the members `work`, `costs`,
+  `consumes` and `capacity` of a system, a budget, and a read such as `measures["cost.total"]`.
+- Measures: a `measure` member of a system. Write an instance of `std::measure::Measure`.
+- Composition and calls: `composition` read as a value, `#[call]` on a step, the envelope of a
+  call (`actor`, `on_behalf_of`, `reason`, `corr`), `valid_when`.
+- Continuous time: `#[coupling]` on a link, `#[zeno]`, and an automatic operation whose guard
+  needs a moment inside a step.
+- Runs that compare: an objective, `#[outside]`.
+- Parameters: `#[choices]` on a parameter that is a list.
+- Scenarios: a step that expects the refusal `shape` and gives a field the event does not declare.
+
+## License
 
 The released artifacts are licensed under Apache License 2.0. The archive includes the license
 and third-party notices. The compiler source is not published.
