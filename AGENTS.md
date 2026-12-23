@@ -1,5 +1,10 @@
 # entaxis
 
+Read the rules of the organization to the end before you work: `docs/rules/agent-rules.md` of the
+private repository https://github.com/entaxis/org, whose checkout stands beside this one as `org`. They
+bind every session and every sub-agent here, and a brief to a sub-agent starts with
+`docs/rules/wave-brief.md` of the same place.
+
 The release repository: binary releases of `entaxis-systems` and what a release lays out beside
 them (the owner, 2026-12-05: "the embedding ... should happen in the release repo where we
 release the tooling. So core is just the language tooling").
