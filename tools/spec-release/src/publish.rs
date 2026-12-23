@@ -7,6 +7,34 @@ const REPOSITORY: &str = "entaxis/entaxis";
 /// How a place of the announcement starts that waits for the final build.
 const OPEN: &str = "OPEN-";
 
+/// The format of the entry that says a version may go out.
+const ENTRY: &str = "release-entry/1";
+
+/// The entry is for this version, says that it is planned, and names no open question. Its owner
+/// writes it from its own records. A field that is missing stops the publication like a wrong one:
+/// a release cannot be taken back.
+fn entered(entry: Option<&str>) -> Result<()> {
+    let entry: Value = serde_json::from_str(
+        entry.ok_or("no entry of this publication: give --entry FILE, also without --publish")?,
+    )?;
+    let is = |key: &str, value: &str| match entry[key].as_str() {
+        Some(text) if text == value => Ok(()),
+        Some(text) => Err(format!("the entry has the {key} {text}, expected {value}")),
+        None => Err(format!("the entry has no {key}")),
+    };
+    is("format", ENTRY)?;
+    is("version", VERSION)?;
+    is("state", "planned")?;
+    let open = entry["open"]
+        .as_array()
+        .ok_or("the entry does not say which questions are open")?;
+    if open.is_empty() {
+        return Ok(());
+    }
+    let names: Vec<String> = open.iter().map(Value::to_string).collect();
+    Err(format!("an open question holds this version: {}", names.join(", ")).into())
+}
+
 /// The bot's installation token and the program that answers git with it.
 struct Bot {
     token: String,
@@ -113,7 +141,8 @@ fn announced(notes: &str, commit: &str, sum: &str) -> Result<()> {
     )
 }
 
-pub(super) fn publish(root: &Path, output: &Path, carry: bool) -> Result<()> {
+pub(super) fn publish(root: &Path, output: &Path, entry: Option<&str>, carry: bool) -> Result<()> {
+    entered(entry.map(fs::read_to_string).transpose()?.as_deref())?;
     revision(root)?;
     let archive = output.join(format!("{}.tar.gz", name()));
     let sum = format!("{}  {}.tar.gz\n", hex(&fs::read(&archive)?), name());
@@ -151,6 +180,45 @@ pub(super) fn publish(root: &Path, output: &Path, carry: bool) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn entry(version: &str, state: &str, open: Value) -> String {
+        json!({"format": ENTRY, "version": version, "state": state, "open": open}).to_string()
+    }
+
+    #[test]
+    fn without_an_entry_nothing_is_published_and_no_command_is_printed() {
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+        for carry in [false, true] {
+            let error = publish(dir, dir, None, carry).unwrap_err().to_string();
+            assert!(error.contains("--entry"), "{error}");
+            assert!(publish(dir, dir, Some("no-such-entry"), carry).is_err());
+        }
+    }
+
+    #[test]
+    fn an_entry_whose_question_is_open_stops_the_publication() {
+        let held = entry(VERSION, "planned", json!(["a-question"]));
+        let error = entered(Some(&held)).unwrap_err().to_string();
+        assert!(error.contains("a-question"), "{error}");
+    }
+
+    #[test]
+    fn an_entry_whose_questions_are_closed_lets_this_version_go_out() {
+        entered(Some(&entry(VERSION, "planned", json!([])))).unwrap();
+        for (text, why) in [
+            (entry("0.0.9", "planned", json!([])), "version 0.0.9"),
+            (entry(VERSION, "published", json!([])), "state published"),
+            (entry(VERSION, "planned", Value::Null), "which questions"),
+            (
+                json!({"version": VERSION, "state": "planned", "open": []}).to_string(),
+                "no format",
+            ),
+        ] {
+            let error = entered(Some(&text)).unwrap_err().to_string();
+            assert!(error.contains(why), "{error}");
+        }
+        assert!(entered(Some("")).is_err());
+    }
 
     #[test]
     fn an_open_place_or_another_build_stops_the_publication() {

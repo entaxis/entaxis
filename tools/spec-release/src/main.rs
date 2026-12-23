@@ -18,6 +18,8 @@ type Result<T> = std::result::Result<T, Box<dyn Error>>;
 const TARGET: &str = "x86_64-unknown-linux-musl";
 const VERSION: &str = "0.1.0";
 const COMMANDS: [&str; 3] = ["check", "model", "sim"];
+const USAGE: &str = "usage: spec-release build SOURCE OUTPUT | notices SOURCE | verify DIRECTORY | \
+                     publish OUTPUT --entry FILE [--publish]";
 
 fn require(ok: bool, why: &str) -> Result<()> {
     if !ok {
@@ -274,15 +276,19 @@ fn run() -> Result<()> {
         ["build", source, output] => build(&fs::canonicalize(source)?, root, Path::new(output)),
         ["notices", source] => review(&fs::canonicalize(source)?, root),
         ["verify", dir] => verify::installed(&fs::canonicalize(dir)?).map(drop),
-        ["publish", output] => publish::publish(root, &fs::canonicalize(output)?, false),
-        ["publish", output, "--publish"] => {
-            publish::publish(root, &fs::canonicalize(output)?, true)
+        ["publish", output, rest @ ..] => {
+            let (entry, rest) = match rest {
+                ["--entry", entry, rest @ ..] => (Some(*entry), rest),
+                _ => (None, rest),
+            };
+            let carry = match rest {
+                [] => false,
+                ["--publish"] => true,
+                _ => return Err(USAGE.into()),
+            };
+            publish::publish(root, &fs::canonicalize(output)?, entry, carry)
         }
-        _ => Err(
-            "usage: spec-release build SOURCE OUTPUT | notices SOURCE | verify DIRECTORY | \
-                  publish OUTPUT [--publish]"
-                .into(),
-        ),
+        _ => Err(USAGE.into()),
     }
 }
 

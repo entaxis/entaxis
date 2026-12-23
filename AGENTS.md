@@ -292,7 +292,7 @@ Give absolute paths, and a new directory in `dist/` as the output.
 task -t tools/spec-release/Taskfile.yml check
 task -t tools/spec-release/Taskfile.yml build SOURCE="$SOURCE" OUTPUT="$OUTPUT"
 task -t tools/spec-release/Taskfile.yml verify DIRECTORY="$DIRECTORY"
-task -t tools/spec-release/Taskfile.yml publish OUTPUT="$OUTPUT"
+task -t tools/spec-release/Taskfile.yml publish OUTPUT="$OUTPUT" ENTRY="$ENTRY"
 ```
 
 - `build` compiles twice from an empty directory without the compile cache and
@@ -309,6 +309,10 @@ task -t tools/spec-release/Taskfile.yml publish OUTPUT="$OUTPUT"
   worker. Never send the token to the worker. The worker builds the tool: bring
   back the output directory and `tools/spec-release/target/release/spec-release`
   to the same paths. The task runs that file and compiles nothing.
+- `publish` needs the entry of the publication, a JSON file with `format` (`release-entry/1`), `version`,
+  `state` (`planned`) and `open`, the list of the questions that still hold the version. It stops without
+  the file, on another version or state, and while a question is open, also when it only prints. The one
+  who keeps those questions writes the file from the records on the day of the release.
 - `publish` prints its commands and carries out none. With `-- --publish` it tags,
   pushes and creates the release as the bot.
 
