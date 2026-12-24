@@ -218,16 +218,15 @@ mod tests {
     #[test]
     fn an_entry_lets_out_the_program_it_names_and_no_other() {
         let ui = programs::find("spec-ui").unwrap();
-        let mut entry =
-            json!({"format": ENTRY, "version": ui.version, "state": "planned", "open": []});
         for (named, held) in [
             (Value::Null, [false, true]),
             (json!("spec"), [false, true]),
             (json!("spec-ui"), [true, false]),
         ] {
-            entry["program"] = named.clone();
-            let text = entry.to_string();
-            let answers = [spec(), ui].map(|p| super::entered(p, Some(&text)).is_err());
+            let answers = [spec(), ui].map(|p| {
+                let text = json!({"format": ENTRY, "version": p.version, "state": "planned", "open": [], "program": named});
+                super::entered(p, Some(&text.to_string())).is_err()
+            });
             assert_eq!(answers, held, "{named}");
         }
     }

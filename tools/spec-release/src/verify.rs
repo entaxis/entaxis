@@ -406,7 +406,7 @@ mod tests {
                 fs::remove_file(d.join("licenses/a.txt")).unwrap();
                 sums(d);
             }),
-            ("another version", |d| release(d, "version", json!("0.2.0"))),
+            ("another version", |d| release(d, "version", json!("0.0.0"))),
             ("a further claim", |d| release(d, "audited", json!(true))),
             ("a private path in the guide", |d| {
                 append(d, "README.md", b"/home/someone/project\n");
