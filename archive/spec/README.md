@@ -1,7 +1,8 @@
 # Entaxis Spec for Linux x86-64
 
 Run `bin/spec` from the unpacked directory on Linux x86-64.
-The program checks source files, prints models and simulates scenarios.
+The program checks source files, prints models and simulates scenarios. It installs packages
+of your own, and it reads and builds with the plugins that your project declares.
 It runs locally. No account or toolchain is required.
 
 ## Try a reservation
@@ -34,9 +35,15 @@ projects. File inputs are read on the computer running the CLI.
 ## Scope
 
 The CLI supports `systems 2` and `spec 0.3` sources. Only standard declarations
-are built in. There is no package catalog, build command, deployment command,
-external library loader or plugin runner in this release. Existing
-`entaxis:systems/1` projects keep their released tools.
+are built in. Existing `entaxis:systems/1` projects keep their released tools.
+
+`bin/spec install` copies the packages of a directory on your computer. `bin/spec read` runs
+a reader plugin and `bin/spec build` a writer plugin. A plugin is a program that runs on your
+computer: declare only programs you trust. Entaxis Spec UI is one, released on its own; it
+reads screens and writes web pages.
+
+There is no package catalog, no build for a programming language, no deployment command and no
+external library loader in this release.
 
 ## Check the files
 
