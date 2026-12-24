@@ -36,6 +36,6 @@ and third-party notices. The source of `spec-ui` is at <https://github.com/entax
 ## Source revision and archive SHA-256
 
 ```text
-OPEN-RELEASE-COMMIT  writer
-OPEN-ARCHIVE-DIGEST  entaxis-spec-ui-0.1.0-x86_64-unknown-linux-musl.tar.gz
+02407e9e18d09da941d57a6fb7081a6627e2080a  writer
+cc3463c528d094c8331a9aa9595f84705aaffe99ef882627421d16081e1d2f41  entaxis-spec-ui-0.1.0-x86_64-unknown-linux-musl.tar.gz
 ```
