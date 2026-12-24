@@ -1,10 +1,13 @@
-//! Assemble the public Linux CLI from a checked CLI and its actual
+//! Assemble a public Linux program (`programs`) from a checked source and its actual
 //! dependency set. Run the same acceptance tests on an unpacked download.
 mod notices;
 mod private;
+mod programs;
 mod publish;
+mod published;
 mod verify;
 
+use programs::{Program, Unpacked};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
@@ -16,10 +19,8 @@ use std::process::{Command, ExitCode};
 
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
 const TARGET: &str = "x86_64-unknown-linux-musl";
-const VERSION: &str = "0.1.0";
-const COMMANDS: [&str; 3] = ["check", "model", "sim"];
-const USAGE: &str = "usage: spec-release build SOURCE OUTPUT | notices SOURCE | verify DIRECTORY | \
-                     publish OUTPUT --entry FILE [--publish]";
+const USAGE: &str = "usage: spec-release build PROGRAM SOURCE OUTPUT | notices PROGRAM SOURCE | \
+                     verify PROGRAM DIRECTORY | publish PROGRAM OUTPUT --entry FILE [--publish]";
 
 fn require(ok: bool, why: &str) -> Result<()> {
     if !ok {
@@ -69,32 +70,22 @@ fn valid_commit(s: &str) -> bool {
             .all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase())
 }
 
-fn name() -> String {
-    format!("entaxis-spec-{VERSION}-{TARGET}")
-}
-
-fn manifest(spec: &str, distribution: &str, binary: &[u8], crates: u64) -> Value {
-    json!({
-        "name":"entaxis-spec","version":VERSION,"target":TARGET,
-        "tag":format!("spec-v{VERSION}"),"spec":spec,"distribution":distribution,
-        "commands":COMMANDS,"license":"Apache-2.0",
-        "binary_sha256":hex(binary),"third_party_crates":crates
-    })
-}
-
 /// The compiler flags that name each source by what it is, not by where it lies on this
 /// computer. The places come from the locked dependencies: the directory that holds the crates
 /// of the registry, and that of each crate of a pinned repository, which stays unnamed.
-fn path_flags(source: &Path) -> Result<Vec<String>> {
-    let metadata: Value =
-        serde_json::from_slice(&execute(Command::new("cargo").current_dir(source).args([
-            "metadata",
-            "--frozen",
-            "--format-version",
-            "1",
-            "--filter-platform",
-            TARGET,
-        ]))?)?;
+fn path_flags(program: &Program, source: &Path) -> Result<Vec<String>> {
+    let metadata: Value = serde_json::from_slice(&execute(
+        Command::new("cargo")
+            .current_dir(source.join(program.workspace))
+            .args([
+                "metadata",
+                "--frozen",
+                "--format-version",
+                "1",
+                "--filter-platform",
+                TARGET,
+            ]),
+    )?)?;
     let mut places = BTreeMap::new();
     for package in metadata["packages"].as_array().ok_or("missing packages")? {
         let (name, up) = match package["source"].as_str() {
@@ -111,7 +102,7 @@ fn path_flags(source: &Path) -> Result<Vec<String>> {
     let home = PathBuf::from(std::env::var_os("HOME").ok_or("no HOME")?);
     // rustc takes the last flag that fits: the widest place comes first.
     let mut flags = vec!["--remap-path-scope=all".to_owned()];
-    for (place, name) in [(home, "build"), (source.to_owned(), "spec")]
+    for (place, name) in [(home, "build"), (source.to_owned(), program.key)]
         .into_iter()
         .chain(places)
     {
@@ -122,36 +113,41 @@ fn path_flags(source: &Path) -> Result<Vec<String>> {
     Ok(flags)
 }
 
-/// Compile the public command line of `source` from an empty directory. The compile cache may
-/// not answer: it would repeat an earlier result instead of proving it.
-fn compile(source: &Path, commit: &str) -> Result<Vec<u8>> {
+/// Compile the public form of the program from an empty directory. The compile cache may not
+/// answer: it would repeat an earlier result instead of proving it.
+fn compile(program: &Program, source: &Path, commit: &str) -> Result<Vec<u8>> {
     let target = source.join("target/public");
     if target.exists() {
         fs::remove_dir_all(&target)?;
     }
     execute(
         Command::new("cargo")
-            .current_dir(source)
-            .env("SPEC_COMMIT", commit)
-            .env("SPEC_DIRTY", "0")
+            .current_dir(source.join(program.workspace))
+            .env(program.stamp[0], commit)
+            .env(program.stamp[1], "0")
             .env("SCCACHE_RECACHE", "1")
-            .env("CARGO_ENCODED_RUSTFLAGS", path_flags(source)?.join("\x1f"))
+            .env(
+                "CARGO_ENCODED_RUSTFLAGS",
+                path_flags(program, source)?.join("\x1f"),
+            )
             .args([
                 "build",
                 "--frozen",
                 "--release",
                 "--no-default-features",
                 "-p",
-                "spec-cli",
+                program.package,
                 "--bin",
-                "spec",
+                program.binary,
                 "--target",
                 TARGET,
                 "--target-dir",
             ])
             .arg(&target),
     )?;
-    Ok(fs::read(target.join(TARGET).join("release/spec"))?)
+    Ok(fs::read(
+        target.join(TARGET).join("release").join(program.binary),
+    )?)
 }
 
 /// What `compile` gives, once two runs gave the same bytes.
@@ -162,34 +158,40 @@ fn twice(compile: impl Fn() -> Result<Vec<u8>>) -> Result<Vec<u8>> {
     Ok(first)
 }
 
-/// Build the public command line of the clean checkout `source` and pack it with its guide,
-/// example and notices into `output`.
-fn build(source: &Path, distribution: &Path, output: &Path) -> Result<()> {
+/// Build the program from the clean checkout `source` and pack it with its guide, example and
+/// notices into `output`.
+fn build(
+    program: &'static Program,
+    source: &Path,
+    distribution: &Path,
+    output: &Path,
+) -> Result<()> {
     let commit = revision(source)?;
     let release = revision(distribution)?;
-    let bytes = twice(|| compile(source, &commit))?;
+    let bytes = twice(|| compile(program, source, &commit))?;
     fs::create_dir_all(output)?;
-    let dir = output.join(name());
+    let name = program.archive();
+    let dir = output.join(&name);
     fs::create_dir(&dir)?;
+    let unpacked = Unpacked {
+        program,
+        dir: &dir,
+        near: output,
+    };
+    let bin = unpacked.binary();
     fs::create_dir(dir.join("bin"))?;
-    fs::create_dir(dir.join("examples"))?;
-    fs::write(dir.join("bin/spec"), &bytes)?;
-    fs::set_permissions(dir.join("bin/spec"), fs::Permissions::from_mode(0o755))?;
-    for (from, to) in [
-        ("README.md", "README.md"),
-        ("seats.spec", "examples/seats.spec"),
-    ] {
-        fs::copy(distribution.join("archive/spec").join(from), dir.join(to))?;
-    }
-    let count = notices::write(source, distribution, &dir)?;
-    let manifest = manifest(&commit, &release, &bytes, count as u64);
+    fs::write(&bin, &bytes)?;
+    fs::set_permissions(&bin, fs::Permissions::from_mode(0o755))?;
+    unpacked.write_files(&dir)?;
+    let count = notices::write(program, source, distribution, &dir)?;
+    let manifest = program.release(&commit, &release, &bytes, count as u64);
     fs::write(
         dir.join("release.json"),
         serde_json::to_string_pretty(&manifest)? + "\n",
     )?;
     fs::write(dir.join("SHA256SUMS"), listing(&checksums(&dir)?))?;
-    verify::installed(&dir)?;
-    let tar = format!("{}.tar.gz", name());
+    verify::installed(&unpacked)?;
+    let tar = format!("{name}.tar.gz");
     require(!output.join(&tar).exists(), "archive already exists")?;
     execute(
         Command::new("tar")
@@ -207,7 +209,7 @@ fn build(source: &Path, distribution: &Path, output: &Path) -> Result<()> {
                 "--mode=u+rwX,go+rX,go-w",
                 "-czf",
                 &tar,
-                &name(),
+                &name,
             ]),
     )?;
     let checksum = format!("{}  {tar}\n", hex(&fs::read(output.join(&tar))?));
@@ -217,17 +219,18 @@ fn build(source: &Path, distribution: &Path, output: &Path) -> Result<()> {
 }
 
 /// Take the notices of `source` as reviewed: rewrite their tracked digests.
-fn review(source: &Path, distribution: &Path) -> Result<()> {
+fn review(program: &Program, source: &Path, distribution: &Path) -> Result<()> {
     let tool = distribution.join("tools/spec-release");
     let dir = tool.join("target/notices");
     if dir.exists() {
         fs::remove_dir_all(&dir)?;
     }
     fs::create_dir_all(&dir)?;
-    notices::write(source, distribution, &dir)?;
-    fs::write(tool.join("notices.sha256"), listing(&checksums(&dir)?))?;
+    notices::write(program, source, distribution, &dir)?;
+    let digests = format!("notices/{}.sha256", program.key);
+    fs::write(tool.join(&digests), listing(&checksums(&dir)?))?;
     println!(
-        "Review the difference of notices.sha256 and the texts in {}.",
+        "Review the difference of {digests} and the texts in {}.",
         dir.display()
     );
     Ok(())
@@ -265,18 +268,44 @@ fn checksums(dir: &Path) -> Result<BTreeMap<String, String>> {
     Ok(files)
 }
 
-fn run() -> Result<()> {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+/// This repository, by the place of the program in it, `tools/spec-release/target/release/`. The
+/// worker compiles it under another path than the one it is brought back to.
+fn root(program: &Path) -> Result<PathBuf> {
+    program
         .ancestors()
-        .nth(2)
-        .ok_or("missing release root")?;
+        .nth(5)
+        .filter(|root| root.join("tools/spec-release/Cargo.toml").is_file())
+        .map(Path::to_owned)
+        .ok_or_else(|| "this program does not lie where its repository builds it".into())
+}
+
+fn run() -> Result<()> {
+    let root = &root(&std::env::current_exe()?)?;
     let args: Vec<PathBuf> = std::env::args_os().skip(1).map(PathBuf::from).collect();
     let words: Vec<&str> = args.iter().filter_map(|a| a.to_str()).collect();
     match words.as_slice() {
-        ["build", source, output] => build(&fs::canonicalize(source)?, root, Path::new(output)),
-        ["notices", source] => review(&fs::canonicalize(source)?, root),
-        ["verify", dir] => verify::installed(&fs::canonicalize(dir)?).map(drop),
-        ["publish", output, rest @ ..] => {
+        ["build", program, source, output] => {
+            let output = std::path::absolute(output)?;
+            build(
+                programs::find(program)?,
+                &fs::canonicalize(source)?,
+                root,
+                &output,
+            )
+        }
+        ["notices", program, source] => {
+            review(programs::find(program)?, &fs::canonicalize(source)?, root)
+        }
+        ["verify", program, dir] => {
+            let dir = fs::canonicalize(dir)?;
+            verify::installed(&Unpacked {
+                program: programs::find(program)?,
+                dir: &dir,
+                near: dir.parent().ok_or(USAGE)?,
+            })
+            .map(drop)
+        }
+        ["publish", program, output, rest @ ..] => {
             let (entry, rest) = match rest {
                 ["--entry", entry, rest @ ..] => (Some(*entry), rest),
                 _ => (None, rest),
@@ -286,7 +315,13 @@ fn run() -> Result<()> {
                 ["--publish"] => true,
                 _ => return Err(USAGE.into()),
             };
-            publish::publish(root, &fs::canonicalize(output)?, entry, carry)
+            publish::publish(
+                programs::find(program)?,
+                root,
+                &fs::canonicalize(output)?,
+                entry,
+                carry,
+            )
         }
         _ => Err(USAGE.into()),
     }
@@ -303,6 +338,14 @@ fn main() -> ExitCode {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_repository_is_found_from_the_place_of_the_program() {
+        let tool = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let program = tool.join("target/release/spec-release");
+        assert_eq!(root(&program).unwrap(), tool.ancestors().nth(2).unwrap());
+        assert!(root(&tool.join("spec-release")).is_err());
+    }
 
     #[test]
     fn a_binary_that_no_second_compilation_repeats_is_refused() {

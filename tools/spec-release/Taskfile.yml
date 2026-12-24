@@ -1,5 +1,8 @@
 version: "3"
 
+vars:
+  PROGRAM: '{{.PROGRAM | default "spec"}}'
+
 tasks:
   check:
     desc: Check packaging and the installed CLI verifier
@@ -9,29 +12,29 @@ tasks:
       - cargo clippy --frozen --all-targets -- -D warnings
 
   build:
-    desc: Build the public CLI of a clean Spec checkout and pack it for release
+    desc: Build the public form of PROGRAM (spec or spec-ui) from its clean checkout and pack it for release
     requires:
       vars: [SOURCE, OUTPUT]
     cmds:
-      - cargo run --release --frozen -- build "{{.SOURCE}}" "{{.OUTPUT}}"
+      - cargo run --release --frozen -- build "{{.PROGRAM}}" "{{.SOURCE}}" "{{.OUTPUT}}"
 
   notices:
     desc: Take the current notices as reviewed after a change of the dependencies
     requires:
       vars: [SOURCE]
     cmds:
-      - cargo run --release --frozen -- notices "{{.SOURCE}}"
+      - cargo run --release --frozen -- notices "{{.PROGRAM}}" "{{.SOURCE}}"
 
   verify:
     desc: Check an unpacked release after checking the download digest
     requires:
       vars: [DIRECTORY]
     cmds:
-      - cargo run --release --frozen -- verify "{{.DIRECTORY}}"
+      - cargo run --release --frozen -- verify "{{.PROGRAM}}" "{{.DIRECTORY}}"
 
   publish:
     desc: Print the commands that publish the built archive with the tool the worker built, and run them with -- --publish; ENTRY says that the version may go out
     requires:
       vars: [OUTPUT, ENTRY]
     cmds:
-      - target/release/spec-release publish "{{.OUTPUT}}" --entry "{{.ENTRY}}" {{.CLI_ARGS}}
+      - target/release/spec-release publish "{{.PROGRAM}}" "{{.OUTPUT}}" --entry "{{.ENTRY}}" {{.CLI_ARGS}}

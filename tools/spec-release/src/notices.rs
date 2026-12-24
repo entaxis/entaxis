@@ -15,12 +15,13 @@ const LINKED: [&str; 6] = [
     "object",
 ];
 
-/// The digest of every notice of this release by its path, as reviewed (`notices.sha256`).
-pub(super) fn tracked() -> Result<BTreeMap<String, String>> {
-    include_str!("../notices.sha256")
+/// The digest of every notice of this program by its path, as reviewed.
+pub(super) fn tracked(program: &Program) -> Result<BTreeMap<String, String>> {
+    program
+        .notices
         .lines()
         .map(|l| {
-            let (sum, name) = l.split_once("  ").ok_or("invalid line in notices.sha256")?;
+            let (sum, name) = l.split_once("  ").ok_or("invalid line of a digest")?;
             Ok((name.to_owned(), sum.to_owned()))
         })
         .collect()
@@ -108,11 +109,17 @@ fn original_files(root: &Path, out: &mut String) -> Result<()> {
     Ok(())
 }
 
-fn write_dependencies(source: &Path, distribution: &Path, dir: &Path) -> Result<usize> {
-    let manifest = source.join("crates/cli/Cargo.toml");
+fn write_dependencies(
+    program: &Program,
+    source: &Path,
+    distribution: &Path,
+    dir: &Path,
+) -> Result<usize> {
+    let manifest = source.join(program.manifest);
+    let workspace = source.join(program.workspace);
     let about = execute(
         Command::new("cargo")
-            .current_dir(source)
+            .current_dir(&workspace)
             .args([
                 "about",
                 "generate",
@@ -131,7 +138,7 @@ fn write_dependencies(source: &Path, distribution: &Path, dir: &Path) -> Result<
     )?;
     let tree = line(
         Command::new("cargo")
-            .current_dir(source)
+            .current_dir(&workspace)
             .args([
                 "tree",
                 "--frozen",
@@ -237,10 +244,15 @@ fn write_library(sources: &Path, dir: &Path) -> Result<()> {
 
 /// Every notice of the archive, from its source: the toolchain that builds `source`, its
 /// crates and the tracked musl text.
-pub(super) fn write(source: &Path, distribution: &Path, dir: &Path) -> Result<usize> {
+pub(super) fn write(
+    program: &Program,
+    source: &Path,
+    distribution: &Path,
+    dir: &Path,
+) -> Result<usize> {
     let sysroot = PathBuf::from(line(
         Command::new("rustc")
-            .current_dir(source)
+            .current_dir(source.join(program.workspace))
             .args(["--print", "sysroot"]),
     )?);
     let root = sysroot.join("share/doc/rust");
@@ -257,7 +269,7 @@ pub(super) fn write(source: &Path, distribution: &Path, dir: &Path) -> Result<us
         fs::copy(f.path(), licenses.join("licenses").join(f.file_name()))?;
     }
     write_library(&sysroot.join("lib/rustlib/src/rust"), &licenses)?;
-    write_dependencies(source, distribution, &licenses)
+    write_dependencies(program, source, distribution, &licenses)
 }
 
 #[cfg(test)]
@@ -275,7 +287,9 @@ mod tests {
         assert!(heading("LICENSE-other-bits"));
         assert!(heading("COPYRIGHT"));
         assert!(!heading("Cargo.toml"));
-        let notices = tracked().unwrap();
-        assert_eq!(notices["licenses/musl.txt"], hex(MUSL.as_bytes()));
+        for program in &programs::PROGRAMS {
+            let notices = tracked(program).unwrap();
+            assert_eq!(notices["licenses/musl.txt"], hex(MUSL.as_bytes()));
+        }
     }
 }

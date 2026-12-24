@@ -292,36 +292,51 @@ Keep the final systems/1 release intact. The [archive guide](archive/spec/README
 [example](archive/spec/seats.spec) travel together. The public inputs contain
 no compiler source. The tool lives in [tools/spec-release](tools/spec-release).
 
-Build on the distribution worker from two clean checkouts: the gated compiler
-revision and this repository. The worker needs the Rust toolchain with the
+The tool releases each program of the table in `tools/spec-release/src/programs.rs`: `spec`, and
+`spec-ui`, the pages of Entaxis Spec, whose source is the public repository `entaxis/entaxis-ui`.
+A row holds the version, the package, the public commands, the guide with its example, and the
+digests of the notices. What a release has to pass is the same for each row. Give the program as
+`PROGRAM`; without it the tasks take `spec`.
+
+Build on the distribution worker from two clean checkouts: the gated revision of
+the program and this repository. The worker needs the Rust toolchain with the
 x86-64 Linux musl target and the component `rust-src`, and cargo-about 0.9.1.
 Give absolute paths, and a new directory in `dist/` as the output.
 
 ```sh
 task -t tools/spec-release/Taskfile.yml check
-task -t tools/spec-release/Taskfile.yml build SOURCE="$SOURCE" OUTPUT="$OUTPUT"
-task -t tools/spec-release/Taskfile.yml verify DIRECTORY="$DIRECTORY"
-task -t tools/spec-release/Taskfile.yml publish OUTPUT="$OUTPUT" ENTRY="$ENTRY"
+task -t tools/spec-release/Taskfile.yml build PROGRAM="$PROGRAM" SOURCE="$SOURCE" OUTPUT="$OUTPUT"
+task -t tools/spec-release/Taskfile.yml verify PROGRAM="$PROGRAM" DIRECTORY="$DIRECTORY"
+task -t tools/spec-release/Taskfile.yml publish PROGRAM="$PROGRAM" OUTPUT="$OUTPUT" ENTRY="$ENTRY"
 ```
 
 - `build` compiles twice from an empty directory without the compile cache and
   stops when the two binaries differ. It computes the path flags from the
   locked dependencies, adds the notices, then packs and verifies the archive.
-- `notices SOURCE="$SOURCE"` rewrites `tools/spec-release/notices.sha256`. Run it
-  after a change of the compiler's lock file or of the toolchain, review the
-  difference and commit it. `build` stops on a notice that was not reviewed.
+- `spec-ui` carries files of its repository, whose comments name documents and records.
+  The search for private text leaves out a file that GitHub gives without a credential at
+  the commit of the release, compared by git's blob id, and prints its name. So push that
+  commit first. Everything else in the binary is searched.
+- The example of `spec-ui` is built with the released `spec`: unpack that archive into
+  `OUTPUT`, or beside `DIRECTORY`, first. The row of `spec` names the version it takes. When the
+  unit `ui` changes, the digest in `archive/spec-ui/shelf/.spec` changes with it.
+- `notices PROGRAM="$PROGRAM" SOURCE="$SOURCE"` rewrites
+  `tools/spec-release/notices/<program>.sha256`. Run it after a change of the program's lock
+  file or of the toolchain, review the difference and commit it. `build` stops on a notice
+  that was not reviewed.
 - The release notes in `notes/` keep two open places until the final build:
-  `OPEN-RELEASE-COMMIT` and `OPEN-ARCHIVE-DIGEST`. Fill them with `spec` of
-  `release.json` and the digest of the `.sha256` file and commit. `publish` stops
+  `OPEN-RELEASE-COMMIT` and `OPEN-ARCHIVE-DIGEST`. Fill them with the program's
+  commit in `release.json` and the digest of the `.sha256` file and commit. `publish` stops
   while a place is open and when either is not that of the archive.
 - `publish` runs on the workstation, where the bot's token is, and never on the
   worker. Never send the token to the worker. The worker builds the tool: bring
   back the output directory and `tools/spec-release/target/release/spec-release`
   to the same paths. The task runs that file and compiles nothing.
-- `publish` needs the entry of the publication, a JSON file with `format` (`release-entry/1`), `version`,
-  `state` (`planned`) and `open`, the list of the questions that still hold the version. It stops without
-  the file, on another version or state, and while a question is open, also when it only prints. The one
-  who keeps those questions writes the file from the records on the day of the release.
+- `publish` needs the entry of the publication, a JSON file with `format` (`release-entry/1`), `program`,
+  `version`, `state` (`planned`) and `open`, the list of the questions that still hold the version. An
+  entry without `program` is one for `spec`. It stops without the file, on another program, version or
+  state, and while a question is open, also when it only prints. The one who keeps those questions writes
+  the file from the records on the day of the release.
 - `publish` prints its commands and carries out none. With `-- --publish` it tags,
   pushes and creates the release as the bot.
 
