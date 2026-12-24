@@ -66,3 +66,11 @@ The add-on installs the command and optional browser driver in `bin`. The driver
 c6885f2df320443d4d51cc8c57a64d1af3e4afd4b4884f477bcf8a4bd65715fa  entaxis-ui-0.5.0-x86_64-apple-darwin.tar.gz
 6166bc87311d3ef939b1d5c3e907d207bb35f524bc0a7f20bfd9a08669adf208  entaxis-ui-0.5.0-x86_64-unknown-linux-gnu.tar.gz
 ```
+
+## Third-party code
+
+This release holds translations of mathematical functions from the GNU C Library 2.44 (GNU LGPL 2.1 or
+later), from FreeBSD's msun and from musl, and tables made from Unicode data. The file
+`THIRD-PARTY-NOTICES` in the archive does not name them. Their notices, the licence texts and the
+source of the translation from the GNU C Library are in
+[`third-party/`](https://github.com/entaxis/entaxis/blob/main/third-party/README.md).

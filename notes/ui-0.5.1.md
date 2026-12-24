@@ -65,3 +65,11 @@ d66b0017e452044040f18be1469f6648175880dc3aae84584b810b0aa1bf995b  entaxis-ui-0.5
 fd7e56b98ca17fa533ba4d6f095a3416b59863a49fa7c945dd21a7769e4945a7  entaxis-ui-0.5.1-x86_64-apple-darwin.tar.gz
 d3d2b7b965d83469c6538b7282c7e902b133e5f0916dcf7dbbc59182201da46e  entaxis-ui-0.5.1-x86_64-unknown-linux-gnu.tar.gz
 ```
+
+## Third-party code
+
+This release holds translations of mathematical functions from the GNU C Library 2.44 (GNU LGPL 2.1 or
+later), from FreeBSD's msun and from musl, and tables made from Unicode data. The file
+`THIRD-PARTY-NOTICES` in the archive does not name them. Their notices, the licence texts and the
+source of the translation from the GNU C Library are in
+[`third-party/`](https://github.com/entaxis/entaxis/blob/main/third-party/README.md).

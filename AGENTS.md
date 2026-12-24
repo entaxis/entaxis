@@ -42,6 +42,10 @@ release the tooling. So core is just the language tooling").
   private. It is the only change of the release commit (§ A release).
 - `notes/dev-tools-<version>.md`: the announcement of a release of the developer tools, the text
   of its GitHub release; `task publish-dev-tools` refuses a version without its committed file.
+- `third-party/README.md`: the third-party parts that the `THIRD-PARTY-NOTICES` of the released archives
+  leave out, by release, with their licence texts (`licenses/`) and the source of the translation from
+  the GNU C Library as the releases were built from it (`elementary-functions/libm/`, unchanged: do not
+  format or edit these files). A release that holds these functions names them in its own notices.
 - `tools/check-binaries`: the static checks of a macOS binary (a Mach-O executable of the
   target's processor, arm64 or x86_64; a code signature; libSystem alone; no raw system call,
   `svc` on arm64, `syscall` or `sysenter` on x86_64; on x86_64 no import of a function with

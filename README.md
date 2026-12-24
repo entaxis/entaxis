@@ -80,3 +80,10 @@ tar xzf entaxis-dev-tools-<version>.tar.gz
 ```
 
 Its tag is `dev-tools-v<version>+core.<commit>.systems.<commit>`, as the release's page shows.
+
+## Third-party code
+
+The released archives hold parts of other projects, each under its own licence. An archive names most of them
+in its file `THIRD-PARTY-NOTICES`. [`third-party/`](third-party/README.md) names the ones that this
+file leaves out, with their licence texts and the source of the functions that come from the GNU C
+Library (GNU LGPL 2.1 or later).
