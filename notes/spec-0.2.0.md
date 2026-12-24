@@ -149,6 +149,6 @@ and third-party notices. The compiler source is not published.
 ## Compiler revision and archive SHA-256
 
 ```text
-OPEN-RELEASE-COMMIT  compiler
-OPEN-ARCHIVE-DIGEST  entaxis-spec-0.2.0-x86_64-unknown-linux-musl.tar.gz
+e194544c4a7a37b0563c4de4b7ffe24c77665d9a  compiler
+37c03e1986ddc08a78a29527b2851bb5e3f52317a2a9332b456bc9d8386aedb3  entaxis-spec-0.2.0-x86_64-unknown-linux-musl.tar.gz
 ```
