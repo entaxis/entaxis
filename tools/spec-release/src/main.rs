@@ -134,7 +134,6 @@ fn compile(program: &Program, source: &Path, commit: &str) -> Result<Vec<u8>> {
                 "build",
                 "--frozen",
                 "--release",
-                "--no-default-features",
                 "-p",
                 program.package,
                 "--bin",
@@ -143,7 +142,8 @@ fn compile(program: &Program, source: &Path, commit: &str) -> Result<Vec<u8>> {
                 TARGET,
                 "--target-dir",
             ])
-            .arg(&target),
+            .arg(&target)
+            .args(program.form()),
     )?;
     Ok(fs::read(
         target.join(TARGET).join("release").join(program.binary),

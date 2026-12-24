@@ -18,6 +18,8 @@ pub(super) struct Program {
     pub manifest: &'static str,
     pub package: &'static str,
     pub binary: &'static str,
+    /// The features of its public form, beside `--no-default-features`.
+    pub features: &'static [&'static str],
     /// The variables that give a build its commit and whether the checkout had changes.
     pub stamp: [&'static str; 2],
     /// What `--version --json` says beside the version, the commit and `dirty`.
@@ -52,9 +54,10 @@ pub(super) static PROGRAMS: [Program; 2] = [
         manifest: "crates/cli/Cargo.toml",
         package: "spec-cli",
         binary: "spec",
+        features: &["plugins"],
         stamp: ["SPEC_COMMIT", "SPEC_DIRTY"],
         says: &[],
-        commands: &["check", "model", "sim"],
+        commands: &["check", "model", "sim", "build", "install", "read"],
         files: &[
             (
                 "README.md",
@@ -80,6 +83,7 @@ pub(super) static PROGRAMS: [Program; 2] = [
         manifest: "writers/spec-ui/Cargo.toml",
         package: "spec-ui",
         binary: "spec-ui",
+        features: &[],
         stamp: ["ENTAXIS_UI_COMMIT", "ENTAXIS_UI_DIRTY"],
         says: &["spec"],
         commands: &["source"],
@@ -116,6 +120,15 @@ pub(super) fn find(key: &str) -> Result<&'static Program> {
 }
 
 impl Program {
+    /// The arguments that choose the public form for Cargo and cargo-about.
+    pub fn form(&self) -> Vec<String> {
+        let mut args = vec!["--no-default-features".to_owned()];
+        for feature in self.features {
+            args.extend(["--features".to_owned(), (*feature).to_owned()]);
+        }
+        args
+    }
+
     /// The name of the archive and of its directory.
     pub fn archive(&self) -> String {
         format!("{}-{}-{TARGET}", self.name, self.version)

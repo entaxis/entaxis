@@ -127,14 +127,14 @@ fn write_dependencies(
                 "--fail",
                 "--target",
                 TARGET,
-                "--no-default-features",
                 "--format",
                 "json",
                 "--manifest-path",
             ])
             .arg(&manifest)
             .arg("--config")
-            .arg(distribution.join("tools/spec-release/about.toml")),
+            .arg(distribution.join("tools/spec-release/about.toml"))
+            .args(program.form()),
     )?;
     let tree = line(
         Command::new("cargo")
@@ -150,10 +150,10 @@ fn write_dependencies(
                 "{p}",
                 "--target",
                 TARGET,
-                "--no-default-features",
                 "--manifest-path",
             ])
-            .arg(manifest),
+            .arg(manifest)
+            .args(program.form()),
     )?;
     let expected = cargo_packages(&tree)?;
     let report: Value = serde_json::from_slice(&about)?;
