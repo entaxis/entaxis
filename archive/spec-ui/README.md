@@ -3,7 +3,7 @@
 `bin/spec-ui` adds web pages to Entaxis Spec. It reads screens written in JSX, and it writes the
 HTML, the style and the script of each page. It carries the unit `ui`, which describes a page, and
 a kit of components. `spec` runs it as a plugin. It runs locally and needs no account and no
-toolchain.
+toolchain. `spec-ui --help` names what you can run yourself.
 
 ## Build a page
 
@@ -34,6 +34,9 @@ and build the page:
 spec check
 spec build --target ui-web
 ```
+
+`spec check` ends with `0 errors`. Its three warnings `hidden-name` are about names of the unit `ui`:
+your project needs no change for them.
 
 Open `out/ui-web/index.html`. Change a title in `screens/Shelf.jsx`, read the screens again and
 build. The kit in `build/ui/kit` shows each component with its arguments and a line about its use.
