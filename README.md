@@ -1,8 +1,8 @@
 # entaxis
 
-## Entaxis Spec 0.1.0
+## Entaxis Spec 0.2.0
 
-[Entaxis Spec](notes/spec-0.1.0.md) for Linux x86-64 checks `systems 2` and `spec 0.3` files,
+[Entaxis Spec](notes/spec-0.2.0.md) for Linux x86-64 checks `systems 2` and `spec 0.3` files,
 prints the model and simulates a scenario. The archive includes a
 [reservation example](archive/spec/seats.spec) and a [quick start](archive/spec/README.md).
 

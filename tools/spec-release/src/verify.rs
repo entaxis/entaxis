@@ -471,11 +471,16 @@ mod tests {
     #[test]
     fn a_program_says_its_revision_and_what_the_table_names() {
         let commit = "a".repeat(40);
-        let said = json!({"commit":commit,"version":"0.1.0","dirty":false});
-        let mut more = said.clone();
-        more["spec"] = json!({".model":"0.3"});
-        for (key, right, wrong) in [("spec", &said, &more), ("spec-ui", &more, &said)] {
+        for key in ["spec", "spec-ui"] {
             let program = programs::find(key).unwrap();
+            let said = json!({"commit":commit,"version":program.version,"dirty":false});
+            let mut more = said.clone();
+            more["spec"] = json!({".model":"0.3"});
+            let (right, wrong) = if key == "spec" {
+                (&said, &more)
+            } else {
+                (&more, &said)
+            };
             assert!(says(program, right, &commit), "{key}");
             assert!(!says(program, wrong, &commit), "{key}");
             assert!(!says(program, right, &"b".repeat(40)), "{key}");
