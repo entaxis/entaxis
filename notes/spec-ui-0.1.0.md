@@ -4,15 +4,15 @@ The first release of web pages for Entaxis Spec. `spec-ui` is a plugin of the `s
 It reads screens written in JSX and writes the HTML, the style and the script of each page. It
 carries the unit `ui`, a kit of components, and the example of a reading list.
 
-It needs Entaxis Spec OPEN-SPEC-VERSION for the same target:
+It needs Entaxis Spec 0.3.0 for the same target:
 
 ```sh
-curl -fLO https://github.com/entaxis/entaxis/releases/download/spec-vOPEN-SPEC-VERSION/entaxis-spec-OPEN-SPEC-VERSION-x86_64-unknown-linux-musl.tar.gz
-curl -fLO https://github.com/entaxis/entaxis/releases/download/spec-vOPEN-SPEC-VERSION/entaxis-spec-OPEN-SPEC-VERSION-x86_64-unknown-linux-musl.tar.gz.sha256
+curl -fLO https://github.com/entaxis/entaxis/releases/download/spec-v0.3.0/entaxis-spec-0.3.0-x86_64-unknown-linux-musl.tar.gz
+curl -fLO https://github.com/entaxis/entaxis/releases/download/spec-v0.3.0/entaxis-spec-0.3.0-x86_64-unknown-linux-musl.tar.gz.sha256
 curl -fLO https://github.com/entaxis/entaxis/releases/download/spec-ui-v0.1.0/entaxis-spec-ui-0.1.0-x86_64-unknown-linux-musl.tar.gz
 curl -fLO https://github.com/entaxis/entaxis/releases/download/spec-ui-v0.1.0/entaxis-spec-ui-0.1.0-x86_64-unknown-linux-musl.tar.gz.sha256
 sha256sum --check entaxis-spec-*.sha256
-tar -xzf entaxis-spec-OPEN-SPEC-VERSION-x86_64-unknown-linux-musl.tar.gz
+tar -xzf entaxis-spec-0.3.0-x86_64-unknown-linux-musl.tar.gz
 tar -xzf entaxis-spec-ui-0.1.0-x86_64-unknown-linux-musl.tar.gz
 ```
 

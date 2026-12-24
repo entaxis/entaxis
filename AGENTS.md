@@ -287,7 +287,8 @@ The language workflows select only runtime tags on release events.
 
 The Linux x86-64 Spec CLI has its own `spec-v` stable release line. Publish
 only after integration. The public binary supports check, model and sim
-with standard declarations. Keep the compiler, Host and sources private.
+with standard declarations, installs packages, and reads and builds with
+plugins. Keep the compiler, Host and sources private.
 Keep the final systems/1 release intact. The [archive guide](archive/spec/README.md) and its
 [example](archive/spec/seats.spec) travel together. The public inputs contain
 no compiler source. The tool lives in [tools/spec-release](tools/spec-release).

@@ -7,6 +7,13 @@ prints the model and simulates a scenario. It installs packages, and it reads an
 plugins. The archive includes a [reservation example](archive/spec/seats.spec) and a
 [quick start](archive/spec/README.md).
 
+## Entaxis Spec UI 0.1.0
+
+[Entaxis Spec UI](notes/spec-ui-0.1.0.md) for Linux x86-64 is a plugin of Entaxis Spec 0.3.0. It
+reads screens written in JSX and writes web pages. The archive includes an
+[example of a reading list](archive/spec-ui/shelf) and a [quick start](archive/spec-ui/README.md).
+Its source is [entaxis/entaxis-ui](https://github.com/entaxis/entaxis-ui).
+
 ## Entaxis 0.7.5
 
 Binary releases of entaxis:systems/1: `entaxis-systems`, the language's command line, and
