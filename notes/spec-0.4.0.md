@@ -36,3 +36,15 @@ Look for three steps. The number of bookings moves from 2 to 1 to 3.
 ## Scope notes
 
 - Calls with keys in the call description are not part of this release.
+
+## License
+
+The released artifacts are licensed under Apache License 2.0. The archive includes the license
+and third-party notices. The compiler source is not published.
+
+## Compiler revision and archive SHA-256
+
+```text
+56c54fd4dffd3b6d483fd4fe20766fa161df4dea  compiler
+a175186d4095d5774acf7a3b993f006baa621235a7bc9e47632b2e04fdacbde9  entaxis-spec-0.4.0-x86_64-unknown-linux-musl.tar.gz
+```
