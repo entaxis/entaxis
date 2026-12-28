@@ -1,11 +1,11 @@
 # entaxis
 
-## Entaxis Spec 0.3.0
+## Entaxis Spec 0.4.2
 
-[Entaxis Spec](notes/spec-0.3.0.md) for Linux x86-64 checks `systems 2` and `spec 0.3` files,
+[Entaxis Spec](notes/spec-0.4.2.md) for Linux x86-64 checks `systems 2` and `spec 0.3` files,
 prints the model and simulates a scenario. It installs packages, and it reads and builds with
-plugins. The archive includes a [reservation example](archive/spec/seats.spec) and a
-[quick start](archive/spec/README.md).
+plugins (`build`, `check`, `install`, `model`, `read`, `sim`). The archive includes a
+[reservation example](archive/spec/seats.spec) and a [quick start](archive/spec/README.md).
 
 ## Entaxis Spec UI 0.1.0
 
