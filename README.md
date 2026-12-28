@@ -2,14 +2,21 @@
 
 ## Entaxis Spec 0.4.2
 
-[Entaxis Spec](notes/spec-0.4.2.md) for Linux x86-64 checks `systems 2` and `spec 0.3` files,
-prints the model and simulates a scenario. It installs packages, and it reads and builds with
-plugins (`build`, `check`, `install`, `model`, `read`, `sim`). The archive includes a
-[reservation example](archive/spec/seats.spec) and a [quick start](archive/spec/README.md).
+The `spec` CLI for Linux x86-64 validates, inspects, and simulates `.spec` models locally with
+no toolchain required — see the [0.4.2 release notes](notes/spec-0.4.2.md).
+
+- **`check`** — validate `.spec` models
+- **`model`** — export a model's structured JSON representation
+- **`sim`** — run scenarios and inspect step traces or final state
+- **`install`** — install local `.spec` packages
+- **`read` / `build`** — run reader and writer plugins (such as [Entaxis Spec UI](notes/spec-ui-0.1.0.md))
+
+Each archive includes a [seat-reservation example](archive/spec/seats.spec) and a
+[quick start guide](archive/spec/README.md).
 
 ## Entaxis Spec UI 0.1.0
 
-[Entaxis Spec UI](notes/spec-ui-0.1.0.md) for Linux x86-64 is a plugin of Entaxis Spec 0.3.0. It
+[Entaxis Spec UI](notes/spec-ui-0.1.0.md) for Linux x86-64 is a plugin for Entaxis Spec. It
 reads screens written in JSX and writes web pages. The archive includes an
 [example of a reading list](archive/spec-ui/shelf) and a [quick start](archive/spec-ui/README.md).
 Its source is [entaxis/entaxis-ui](https://github.com/entaxis/entaxis-ui).

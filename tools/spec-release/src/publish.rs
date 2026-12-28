@@ -188,6 +188,7 @@ pub(super) fn publish(
         release["distribution"].as_str().unwrap_or_default(),
         "HEAD",
     ]))?;
+    readme_current(program, &fs::read_to_string(root.join("README.md"))?)?;
     announced(
         program,
         &fs::read_to_string(root.join(program.announcement()))?,

@@ -170,6 +170,10 @@ fn build(
     distribution: &Path,
     output: &Path,
 ) -> Result<()> {
+    readme_current(
+        program,
+        &fs::read_to_string(distribution.join("README.md"))?,
+    )?;
     let commit = revision(source)?;
     let release = revision(distribution)?;
     let bytes = twice(|| compile(program, source, &commit))?;
@@ -237,6 +241,22 @@ fn review(program: &Program, source: &Path, distribution: &Path) -> Result<()> {
         "Review the difference of {digests} and the texts in {}.",
         dir.display()
     );
+    Ok(())
+}
+
+/// Refuses any build or publication whose distribution `README.md` does not name
+/// the current program title/version heading and its release notes path.
+pub(crate) fn readme_current(program: &Program, readme: &str) -> Result<()> {
+    let heading = format!("## {} {}", program.title, program.version);
+    let notes = format!("({})", program.announcement());
+    require(
+        readme.lines().any(|line| line.trim() == heading),
+        &format!("README.md is stale: missing heading `{heading}`"),
+    )?;
+    require(
+        readme.contains(&notes),
+        &format!("README.md is stale: missing link `{notes}`"),
+    )?;
     Ok(())
 }
 
@@ -357,5 +377,23 @@ mod tests {
         assert!(twice(|| Ok(vec![runs.replace(runs.get() + 1)])).is_err());
         assert_eq!(runs.get(), 2);
         assert_eq!(twice(|| Ok(vec![7])).unwrap(), [7]);
+    }
+
+    #[test]
+    fn stale_readme_is_refused_and_current_readme_matches_every_program() {
+        let repo = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .ancestors()
+            .nth(2)
+            .unwrap();
+        let readme = fs::read_to_string(repo.join("README.md")).unwrap();
+        for program in &programs::PROGRAMS {
+            readme_current(program, &readme).unwrap_or_else(|e| panic!("{}: {e}", program.key));
+            let stale = readme.replace(program.version, "0.0.0");
+            assert!(
+                readme_current(program, &stale).is_err(),
+                "stale README must be refused for {}",
+                program.key
+            );
+        }
     }
 }
