@@ -63,8 +63,18 @@ fn in_text(text: &str) -> Option<&'static str> {
         || after("slice ")
             .any(|r| r.starts_with(|c: char| c.is_ascii_uppercase() || c.is_ascii_digit()))
         || after("gap ").any(|r| {
-            let id = word(r.trim_start_matches('`')).split('-');
-            id.filter(|part| !part.is_empty()).count() > 2
+            let trimmed = r.trim_start_matches('`');
+            // `.rodata` concatenates `"ambiguous gap id"` directly with a hyphenated code
+            // such as `"unplaced-package"` (`idunplaced-package...`), which is no gap id.
+            let w = if trimmed
+                .strip_prefix("id")
+                .is_some_and(|rest| rest.starts_with(|c: char| c.is_ascii_lowercase()))
+            {
+                ""
+            } else {
+                word(trimmed)
+            };
+            w.split('-').filter(|part| !part.is_empty()).count() > 2
         })
     {
         return Some("an internal record");
@@ -141,6 +151,15 @@ mod tests {
         // Rust 1.100 std/gimli DWARF backtrace message: CamelCase identifier ending in V2 is no record id.
         assert_eq!(find(b"Unknown DwSectV2: 0"), None);
         assert_eq!(find(b"checked by D123: yes"), Some("an internal record"));
+        // `.rodata` string adjacency after `"ambiguous gap id"`:
+        assert_eq!(
+            find(b"ambiguous gap idunplaced-packagemissing-language"),
+            None
+        );
+        assert_eq!(
+            find(b"waits on gap spec-foo-bar here"),
+            Some("an internal record")
+        );
     }
 
     #[test]
