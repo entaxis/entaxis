@@ -114,7 +114,7 @@ fn ends_with_a_record(text: &str) -> bool {
     let letters = &before[rest.len()..];
     (1..=3).contains(&(text.len() - before.len()))
         && (1..=2).contains(&letters.len())
-        && !rest.ends_with(|c: char| c.is_ascii_digit())
+        && !rest.ends_with(|c: char| c.is_ascii_alphanumeric())
         && !["ES", "L"].contains(&letters)
 }
 
@@ -138,6 +138,9 @@ mod tests {
         }
         assert_eq!("git@host.example".len(), TEXT);
         assert_eq!(find(b"git@host.exampl"), None);
+        // Rust 1.100 std/gimli DWARF backtrace message: CamelCase identifier ending in V2 is no record id.
+        assert_eq!(find(b"Unknown DwSectV2: 0"), None);
+        assert_eq!(find(b"checked by D123: yes"), Some("an internal record"));
     }
 
     #[test]
