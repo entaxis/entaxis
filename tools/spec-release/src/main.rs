@@ -102,9 +102,13 @@ fn path_flags(program: &Program, source: &Path) -> Result<Vec<String>> {
     let home = PathBuf::from(std::env::var_os("HOME").ok_or("no HOME")?);
     // rustc takes the last flag that fits: the widest place comes first.
     let mut flags = vec!["--remap-path-scope=all".to_owned()];
-    for (place, name) in [(home, "build"), (source.to_owned(), program.key)]
-        .into_iter()
-        .chain(places)
+    for (place, name) in [
+        (home.clone(), "build"),
+        (home.join(".rustup"), "rust"),
+        (source.to_owned(), program.key),
+    ]
+    .into_iter()
+    .chain(places)
     {
         let place = place.to_str().ok_or("invalid path")?;
         flags.push(format!("--remap-path-prefix={place}={name}"));
