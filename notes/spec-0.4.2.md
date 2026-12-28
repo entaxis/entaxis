@@ -48,5 +48,5 @@ and third-party notices. The compiler source is not published.
 ## Compiler revision and archive SHA-256
 
 ```text
-1e8f538c05a55f199cc690696c0403a8999fceee  compiler
+3166d7849da8f89dda424ff199f274e35557b99d  compiler
 ```
