@@ -49,4 +49,5 @@ and third-party notices. The compiler source is not published.
 
 ```text
 3166d7849da8f89dda424ff199f274e35557b99d  compiler
+c555074be6cf36079187be1078b4fbaf7a5ef9a2f6e3cf0c9c5314ea77f7cf15  entaxis-spec-0.4.2-x86_64-unknown-linux-musl.tar.gz
 ```
