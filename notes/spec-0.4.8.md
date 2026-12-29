@@ -29,3 +29,12 @@ Look for three steps. The number of bookings moves from 2 to 1 to 3.
 - **State-space exploration performance acceleration (`#61`):**
   - Zero-allocation `ident`/`key` state keying with pre-indexed `KeptIndex` cone lookups and sorted fast-paths for maps/records.
   - Precomputed static `Command` lists for `explore.inputs` operations, non-host `runs()` fast-path, zero-clone refused-transition dropping, and equal-`max_ms` state-graph sharing in `decide_all`, preserving 100% exhaustive bounds, states, properties, and counterexample identities.
+
+
+## Checksums
+
+```text
+f316ae3d224abde584df1d92d0ec9574d7abc698  compiler
+e78fd78988f7ea82f2f88c8648b43d648fb0b54ef91478d449c53b6b7d10ba35  bin/spec
+7a34e2a0d2b1894a27105c16e64ea403b4b8cca427109f4de019c08617a1abe0  entaxis-spec-0.4.8-x86_64-unknown-linux-musl.tar.gz
+```
