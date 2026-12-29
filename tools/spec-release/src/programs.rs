@@ -48,7 +48,7 @@ pub(super) static PROGRAMS: [Program; 2] = [
         key: "spec",
         name: "entaxis-spec",
         title: "Entaxis Spec",
-        version: "0.4.6",
+        version: "0.4.7",
         part: "compiler",
         workspace: ".",
         manifest: "crates/cli/Cargo.toml",
