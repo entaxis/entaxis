@@ -33,3 +33,11 @@ Look for three steps. The number of bookings moves from 2 to 1 to 3.
   - **Full `systems 2` composition & simulator fixes:** dotted qualified route targets (`#1`), `linked.<port>.{params,let,parts,state}.<field>` (`#2`), `#[then(..)]` in parts (`#3a`), served `#[allocate]` (`#3b`/`#26`) & unexposed `#[over]` queries (`#3c`), inherited `create_each` rules + CIR validity + `unchecked` internal caller dispatch (`#5`/`#27`/`#42`), `spec derive --max-combinations <N>` (`#7`), `spec sim --member --fail-fast` including `--final-state` (`#19`), concrete `List`/`Map` type inference for `map()`, `map_values()`, `default(T?, []/{})`, `keys()`, and `values()` (`#20`/`#35`), and inherited `#[breaks(...)]` negative scenarios (`#32`).
 - **Updated `entaxis-host` pin (`ceabf67bcff5c73635226a12f86321401d074a0e`):**
   - Includes single-leg RFC 4733 DTMF tap with dynamic PT mirroring (`#24/#24b`), per-leg opt-in `symmetricNat` WireGuard RTP latching with `endpoint-learning: delayed` across both `media_accept` and deferred paired `offer` (`#31`), combined native media + exposed verified VPN SIP datagram admission (`#33`), and `media_play`/`media_play_stop` stale `played` queue purging (`#43`).
+
+## Checksums
+
+```text
+3cbeaf502033ca3f41476ec8d722ba6204867fed  compiler
+ab64b19695ff5e01ef5f8aeb5653262738f5e87ee37801099c046e60eb063cd6  bin/spec
+f4c9dc81ecf6cdcf24a66e06826b99e27aa1d1ef0760961281d50f8282509ff5  entaxis-spec-0.4.6-x86_64-unknown-linux-musl.tar.gz
+```
