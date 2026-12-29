@@ -41,4 +41,8 @@ Look for three steps. The number of bookings moves from 2 to 1 to 3.
 
 ## Checksums
 
-
+```text
+bd437cf11cef05ea41d7b1527199cb2b1535c015  compiler
+ced000eac515335ac6842fd972db39e742318c4720d579a5e2113cb09bf5a45f  bin/spec
+dd0030987badeadccfcdd9c68b25ddc87a64ef37d3ea61261460ba463e37d96d  entaxis-spec-0.4.7-x86_64-unknown-linux-musl.tar.gz
+```
