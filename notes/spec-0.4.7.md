@@ -38,3 +38,7 @@ Look for three steps. The number of bookings moves from 2 to 1 to 3.
   - `spec derive` (`project_value`) supports nested `Value::Record` and payload-bearing `Value::Member` in `explore.start` while strictly refusing `Value::Secret`.
 - **Updated `entaxis-host` pin (`b20e8783976d9c6f4541871c263d831fdd983726`):**
   - Includes cooperating single-IP unprivileged filter witnesses (`--peer` / `--allow-relay`, `#44`), `adr-0420` private trusted-network/VPN container boundary documentation, `postgresql` provider coverage in `deployment_refuses_clear_payload`, and `Release::supports_publish_telephone_event()` startup diagnostics for `rtpengine < mr26.3.1.8`.
+
+## Checksums
+
+
