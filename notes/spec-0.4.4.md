@@ -65,3 +65,5 @@ Look for three steps. The number of bookings moves from 2 to 1 to 3.
 - Zero private-text findings across binary, docs, examples, and notices.
 - Archive SHA-256 recorded in `entaxis-spec-0.4.4-x86_64-unknown-linux-musl.tar.gz.sha256` and
   `README.md`.
+
+- Archive SHA-256: `5c9dc8c747ee7db02ea19bc8206e4e55298fa1d45e51a690101d7ee1df96d554`
