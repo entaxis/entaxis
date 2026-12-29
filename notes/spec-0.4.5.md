@@ -53,3 +53,5 @@ Look for three steps. The number of bookings moves from 2 to 1 to 3.
 - Built reproducibly from private `entaxis/spec` tag `v0.4.5` on Linux x86-64 musl.
 - Zero private-text findings across binary, docs, examples, and notices.
 - Archive SHA-256 recorded in `entaxis-spec-0.4.5-x86_64-unknown-linux-musl.tar.gz.sha256`.
+
+- Archive SHA-256: `8e5ff950880b78a9e28b7a3c483a9d488709e95b9d35ee0227052feeb7eaff89`
