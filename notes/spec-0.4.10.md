@@ -31,3 +31,11 @@ Look for three steps. The number of bookings moves from 2 to 1 to 3.
   - Added `spec build --member <System>/<scenario>` compiling checked `systems 2` member scenarios (with nested constant literal evaluation and fail-closed rejection of unlowered loop/guard clauses) to standalone targets.
 - **Recursive `json` leaf validation and key-order preservation in simulation bindings (`#9e`, `#9f`):**
   - `spec sim --param` and `--bind-input` validate recursive `systems 2` `json` leaves (depth <= 64, finite numbers, string keys, secret rejection) and preserve exact source JSON/JSONL object key insertion order recursively while rejecting duplicate keys.
+
+## Checksums
+
+```text
+3c254b58358f42b62103783ee5042b55671db281  compiler
+565475a8d0fae3ac3ee6be87848f8d2ac6d0a4e82f5ebf176cff8804379b16e7  bin/spec
+15e89ed9ad4c779bb4456526f1039e7bc1375886f2e3540e527438470dc35a7e  entaxis-spec-0.4.10-x86_64-unknown-linux-musl.tar.gz
+```
