@@ -34,6 +34,6 @@ Look for three steps. The number of bookings moves from 2 to 1 to 3.
 
 ```text
 d876474b9ca3f9b16c0bee4b7ae4ad899309d18f  compiler
-PENDING_BIN_SHA  bin/spec
-PENDING_TAR_SHA  entaxis-spec-0.4.11-x86_64-unknown-linux-musl.tar.gz
+9c8d2506ecc2f41e61c6dc530bc6d94108021123e8d14dd376598ee0804db591  bin/spec
+d0b7daa388f07694e7a0fe4f4d0b93b2d759f559ef530fb6be187f159885dda0  entaxis-spec-0.4.11-x86_64-unknown-linux-musl.tar.gz
 ```
