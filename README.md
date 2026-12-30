@@ -1,9 +1,9 @@
 # entaxis
 
-## Entaxis Spec 0.4.8
+## Entaxis Spec 0.4.9
 
 The `spec` CLI for Linux x86-64 validates, inspects, and simulates `.spec` models locally with
-no toolchain required — see the [0.4.8 release notes](notes/spec-0.4.8.md).
+no toolchain required — see the [0.4.9 release notes](notes/spec-0.4.9.md).
 
 - **`check`** — validate `.spec` models
 - **`model`** — export a model's structured JSON representation
