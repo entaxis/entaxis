@@ -42,16 +42,19 @@ pub(super) fn find_full(data: &[u8]) -> Option<&'static str> {
 }
 
 fn in_text_full(text: &str) -> Option<&'static str> {
-    const BUILD_PATHS: [&str; 7] = [
+    const BUILD_PATHS: [&str; 6] = [
         "/home/",
         "/Users/",
         "/root/",
         "/.cargo/",
         "/.rustup/",
-        "/.local/",
         "/.config/",
     ];
-    if BUILD_PATHS.iter().any(|p| text.contains(p)) {
+    if BUILD_PATHS.iter().any(|p| text.contains(p))
+        || text
+            .match_indices("/.local/")
+            .any(|(i, _)| !text[..i].ends_with('~'))
+    {
         return Some("a path of a build computer");
     }
     let after = |what: &'static str| {

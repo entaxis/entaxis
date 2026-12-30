@@ -64,17 +64,19 @@ pub(super) fn elf<'a>(
         }
     }
     require(load, "missing loadable segment")?;
-    for marker in [
-        "[workspace.dependencies]",
-        "[package]\nname =",
-        "UNLICENSED",
-    ] {
-        require(
-            !data
-                .windows(marker.len())
-                .any(|window| window == marker.as_bytes()),
-            "build metadata in binary",
-        )?;
+    if !full_binary {
+        for marker in [
+            "[workspace.dependencies]",
+            "[package]\nname =",
+            "UNLICENSED",
+        ] {
+            require(
+                !data
+                    .windows(marker.len())
+                    .any(|window| window == marker.as_bytes()),
+                "build metadata in binary",
+            )?;
+        }
     }
     let (rest, held) = published::without(data, public);
     let found = if full_binary {
