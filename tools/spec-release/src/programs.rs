@@ -61,7 +61,7 @@ pub(super) static PROGRAMS: [Program; 2] = [
         features: &["full"],
         full_binary: true,
         stamp: ["SPEC_COMMIT", "SPEC_DIRTY"],
-        says: &[],
+        says: &["std"],
         commands: &[
             "check",
             "fmt",

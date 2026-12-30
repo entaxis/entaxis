@@ -482,16 +482,16 @@ mod tests {
         for key in ["spec", "spec-ui"] {
             let program = programs::find(key).unwrap();
             let said = json!({"commit":commit,"version":program.version,"dirty":false});
-            let mut more = said.clone();
-            more["spec"] = json!({".model":"0.3"});
-            let (right, wrong) = if key == "spec" {
-                (&said, &more)
-            } else {
-                (&more, &said)
-            };
-            assert!(says(program, right, &commit), "{key}");
-            assert!(!says(program, wrong, &commit), "{key}");
-            assert!(!says(program, right, &"b".repeat(40)), "{key}");
+            let mut right = said.clone();
+            for extra in program.says {
+                right[*extra] = json!({"example":"ok"});
+            }
+            let mut extra_unknown = right.clone();
+            extra_unknown["unexpected"] = json!(true);
+            assert!(says(program, &right, &commit), "{key}");
+            assert!(!says(program, &said, &commit), "{key}");
+            assert!(!says(program, &extra_unknown, &commit), "{key}");
+            assert!(!says(program, &right, &"b".repeat(40)), "{key}");
         }
     }
 
