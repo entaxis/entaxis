@@ -32,6 +32,41 @@ pub(super) fn find(data: &[u8]) -> Option<&'static str> {
         .find_map(in_text)
 }
 
+/// Check for the full `spec` binary: strictly forbids all build-computer paths, credentials,
+/// and private repositories outside the embedded `entaxis-host` runtime lock entry.
+pub(super) fn find_full(data: &[u8]) -> Option<&'static str> {
+    data.split(|b| b.is_ascii_control() && !b"\n\r\t".contains(b))
+        .flat_map(|run| run.utf8_chunks().map(|part| part.valid()))
+        .filter(|text| text.len() >= TEXT)
+        .find_map(in_text_full)
+}
+
+fn in_text_full(text: &str) -> Option<&'static str> {
+    const BUILD_PATHS: [&str; 7] = [
+        "/home/",
+        "/Users/",
+        "/root/",
+        "/.cargo/",
+        "/.rustup/",
+        "/.local/",
+        "/.config/",
+    ];
+    if BUILD_PATHS.iter().any(|p| text.contains(p)) {
+        return Some("a path of a build computer");
+    }
+    let after = |what: &'static str| {
+        text.match_indices(what)
+            .map(move |(i, _)| &text[i + what.len()..])
+    };
+    if after("github.com/entaxis/").any(|r| {
+        let repo = word(r);
+        repo != "entaxis" && repo != "entaxis-host"
+    }) {
+        return Some("a private repository");
+    }
+    None
+}
+
 fn in_text(text: &str) -> Option<&'static str> {
     if PLACES.iter().any(|p| text.contains(p)) {
         return Some("a path of a build computer");

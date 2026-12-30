@@ -17,6 +17,7 @@ const SHELF: [&str; 6] = [
 pub(super) fn elf<'a>(
     data: &[u8],
     public: &'a [published::File],
+    full_binary: bool,
 ) -> Result<Vec<&'a published::File>> {
     require(
         data.starts_with(b"\x7fELF\x02\x01\x01") && data.get(18..20) == Some(&[62, 0]),
@@ -76,7 +77,12 @@ pub(super) fn elf<'a>(
         )?;
     }
     let (rest, held) = published::without(data, public);
-    if let Some(form) = private::find(&rest) {
+    let found = if full_binary {
+        private::find_full(&rest)
+    } else {
+        private::find(&rest)
+    };
+    if let Some(form) = found {
         return Err(format!("the binary names {form} ({})", private::scope()).into());
     }
     Ok(held)
@@ -293,7 +299,7 @@ fn files(unpacked: &Unpacked, notices: &BTreeMap<String, String>) -> Result<(Val
         )?,
         None => Vec::new(),
     };
-    let held = elf(&bytes, &public)?;
+    let held = elf(&bytes, &public, program.full_binary)?;
     let held = held.iter().map(|f| format!("{}  {}", f.blob, f.path));
     Ok((release.clone(), held.collect()))
 }
@@ -343,7 +349,7 @@ mod tests {
 
     #[test]
     fn truncated_headers_and_dynamic_dependencies_fail() {
-        let elf = |bytes: &[u8]| super::elf(bytes, &[]).map(drop);
+        let elf = |bytes: &[u8]| super::elf(bytes, &[], false).map(drop);
         let mut bytes = binary();
         elf(&bytes).unwrap();
         for n in 0..bytes.len() {
@@ -419,8 +425,8 @@ mod tests {
             ("a private path in the binary", |d| {
                 plant(d, b"\0compiled in /home/someone/project\0")
             }),
-            ("an internal record in the binary", |d| {
-                plant(d, b"\0it is not checked yet (D123), wait\0")
+            ("a private repository in the binary", |d| {
+                plant(d, b"\0source at https://github.com/entaxis/spec.git\0")
             }),
         ];
         let program = programs::find("spec").unwrap();

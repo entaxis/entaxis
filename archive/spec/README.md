@@ -34,16 +34,14 @@ projects. File inputs are read on the computer running the CLI.
 
 ## Scope
 
-The CLI supports `systems 2` and `spec 0.3` sources. Only standard declarations
-are built in. Existing `entaxis:systems/1` projects keep their released tools.
+The CLI ships the full `spec` command set for `systems 2` and `spec 0.3` sources, including
+`check`, `test`, `model`, `sim`, `fmt`, `routes`, `explore`, `measure`, `install`, `read`, and
+`build` (including `--target cir/wasi-wasm32`, `--target rust`, `--compose`, `--helm`, `--oci`,
+`--member`, and writer plugins such as Entaxis Spec UI).
 
 `bin/spec install` copies the packages of a directory on your computer. `bin/spec read` runs
 a reader plugin and `bin/spec build` a writer plugin. A plugin is a program that runs on your
-computer: declare only programs you trust. Entaxis Spec UI is one, released on its own; it
-reads screens and writes web pages.
-
-There is no package catalog, no build for a programming language, no deployment command and no
-external library loader in this release.
+computer: declare only programs you trust.
 
 ## Check the files
 

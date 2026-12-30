@@ -1,15 +1,16 @@
 # entaxis
 
-## Entaxis Spec 0.4.10
+## Entaxis Spec 0.4.11
 
-The `spec` CLI for Linux x86-64 validates, inspects, and simulates `.spec` models locally with
-no toolchain required — see the [0.4.10 release notes](notes/spec-0.4.10.md).
+The full `spec` CLI for Linux x86-64 validates, tests, inspects, simulates, and builds `.spec`
+models locally with no Rust toolchain required — see the [0.4.11 release notes](notes/spec-0.4.11.md).
 
-- **`check`** — validate `.spec` models
+- **`check`** — validate `.spec` models and report open obligations
+- **`test`** — check a project and run its scenario and property test suites
 - **`model`** — export a model's structured JSON representation
 - **`sim`** — run scenarios and inspect step traces or final state
-- **`install`** — install local `.spec` packages
-- **`read` / `build`** — run reader and writer plugins (such as [Entaxis Spec UI](notes/spec-ui-0.1.0.md))
+- **`build`** — compile targets (`--target cir/wasi-wasm32`, `--target rust`, `--compose`, `--helm`, `--oci`, `--member`) and run writer plugins (such as [Entaxis Spec UI](notes/spec-ui-0.1.0.md))
+- **`install` / `read` / `fmt` / `routes` / `explore` / `measure`** — manage packages, readers, formatting, route tables, state-space exploration, and measures
 
 Each archive includes a [seat-reservation example](archive/spec/seats.spec) and a
 [quick start guide](archive/spec/README.md).
