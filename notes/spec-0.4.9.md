@@ -30,3 +30,12 @@ Look for three steps. The number of bookings moves from 2 to 1 to 3.
 - **Inherited property recovery and sim/CIR caller parity (`#16`, `#65`):**
   - `spec test` / `spec test --list` now retain inherited `Kind::Property` cases on error-free systems inside partially refused units (`refused.rs::told`).
   - Restored `data.guard = "caller: absent"` on non-served scenario unauthenticated refusals (`!layout.served`) for byte-identical `spec sim --v2` == `spec run --target cir` trace parity while keeping served HTTP APIs strictly free of auth guard text.
+
+
+## Checksums
+
+```text
+e037dfa436f52387d3219164bab68f687ff75f3c  compiler
+7c45deae476450eefd31c1b7f69ff91a399884cc9d4ec02305f6c049c1b2812c  bin/spec
+95b0310db81c1fd290dd7b2cbdad1e21ed3f3da57d4f22c986d7a47c5d992aed  entaxis-spec-0.4.9-x86_64-unknown-linux-musl.tar.gz
+```
