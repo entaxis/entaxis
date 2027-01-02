@@ -1,5 +1,31 @@
 # entaxis
 
+## Entaxis 2 (preview 2.0.0-rc.9)
+
+[Entaxis v2 Preview (2.0.0-rc.9)](https://github.com/entaxis/entaxis/releases/tag/entaxis-v2.0.0-rc.9)
+is a pre-release, published on 2027-01-01. Its `entaxis` program checks, tests and generates code
+from `systems 2` specifications. Each archive holds `entaxis` and `entaxis-dev-tools`, for LSP
+and MCP; the Linux archives also hold the static worker `entaxis-live`. The release page has the
+notes, with what changes for someone who comes from 2.0.0-rc.8.
+
+There is one archive per target, `entaxis-2.0.0-rc.9-<target>.tar.gz`, each with its `.sha256`:
+
+| target | for |
+|---|---|
+| `aarch64-apple-darwin` | macOS on Apple Silicon |
+| `x86_64-apple-darwin` | macOS on an Intel processor |
+| `x86_64-unknown-linux-musl` | Linux on x86-64 (static, musl) |
+| `aarch64-unknown-linux-musl` | Linux on ARM64 (static, musl) |
+
+```sh
+curl -fLO https://github.com/entaxis/entaxis/releases/download/entaxis-v2.0.0-rc.9/entaxis-2.0.0-rc.9-<target>.tar.gz
+curl -fLO https://github.com/entaxis/entaxis/releases/download/entaxis-v2.0.0-rc.9/entaxis-2.0.0-rc.9-<target>.tar.gz.sha256
+sha256sum -c entaxis-2.0.0-rc.9-<target>.tar.gz.sha256      # on macOS: shasum -a 256 -c
+```
+
+The sections below are the other releases of this repository: Entaxis Spec (the `spec` program),
+its UI plugin, and Entaxis 0.7.5 (`entaxis-systems` and `entaxis-realize` for entaxis:systems/1).
+
 ## Entaxis Spec 0.4.11
 
 The full `spec` CLI for Linux x86-64 validates, tests, inspects, simulates, and builds `.spec`
@@ -40,7 +66,10 @@ files under `entaxis/embedded/`, and its binaries embed them.
 ### Runtime archives
 
 Each release has one archive per target, `entaxis-<version>-<target>.tar.gz`, each with its
-`.sha256` ([the latest release](https://github.com/entaxis/entaxis/releases/latest)):
+`.sha256`. The newest release of this line is
+[0.7.5](https://github.com/entaxis/entaxis/releases/tag/v0.7.5%2Bzigcore.95103f3b.zigrealize.5f118824.systems.799a2fea),
+published on 2026-12-15. The address `releases/latest` no longer opens it: it opens a release of
+Entaxis Spec.
 
 | target | for |
 |---|---|
@@ -51,11 +80,12 @@ Each release has one archive per target, `entaxis-<version>-<target>.tar.gz`, ea
 
 ### Install the runtime
 
-`<version>` is the release's version, `<target>` a target from the table.
+`<version>` is the release's version, `<target>` a target from the table and `<tag>` the release's
+tag as its page shows it, for 0.7.5 `v0.7.5%2Bzigcore.95103f3b.zigrealize.5f118824.systems.799a2fea`.
 
 ```sh
-curl -fLO https://github.com/entaxis/entaxis/releases/latest/download/entaxis-<version>-<target>.tar.gz
-curl -fLO https://github.com/entaxis/entaxis/releases/latest/download/entaxis-<version>-<target>.tar.gz.sha256
+curl -fLO https://github.com/entaxis/entaxis/releases/download/<tag>/entaxis-<version>-<target>.tar.gz
+curl -fLO https://github.com/entaxis/entaxis/releases/download/<tag>/entaxis-<version>-<target>.tar.gz.sha256
 sha256sum -c entaxis-<version>-<target>.tar.gz.sha256      # on macOS: shasum -a 256 -c
 tar xzf entaxis-<version>-<target>.tar.gz
 mkdir -p "$HOME/.local/share/entaxis-releases"
